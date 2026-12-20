@@ -17,8 +17,8 @@
   --border-strong: #c8c0b0;
 
   --text: #161a18;
-  --text-secondary: #3f4743;
-  --text-muted: #5e6662;
+  --text-secondary: #353c39;
+  --text-muted: #4b534f;
 
   --primary: #114b43;
   --primary-hover: #0b3630;
@@ -68,7 +68,7 @@
 
   --text: #f2efe9;
   --text-secondary: #cfd7d3;
-  --text-muted: #98a6a0;
+  --text-muted: #aab8b2;
 
   --primary: #4fb09b;
   --primary-hover: #67c2ae;
@@ -850,7 +850,6 @@ textarea:focus-visible {
   font-family: var(--font-mono);
   font-size: 0.76rem;
   word-break: break-all;
-  opacity: 0.85;
 }
 
 .site-footer {
