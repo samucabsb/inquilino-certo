@@ -16,12 +16,15 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from opentelemetry import trace
 
 from inquilino_certo.infrastructure.metrics import (
     AI_CACHE_HITS_TOTAL,
     AI_GUARDRAIL_BLOCKS_TOTAL,
     AI_TOKENS_TOTAL,
 )
+
+_tracer = trace.get_tracer("inquilino_certo.ai_gateway")
 
 
 class AIGatewayError(RuntimeError):
@@ -48,12 +51,16 @@ class AIGatewayConfig:
     kill_switch: bool
     vision_model: str = "qwen2.5vl:3b"
     vision_timeout_seconds: float = 30.0
+    mode: str = "on"  # off | shadow | on
 
     @classmethod
     def from_env(cls, *, env: str) -> AIGatewayConfig:
         default_provider = "ollama" if env == "local" else "stub"
         provider = os.getenv("LLM_PROVIDER", default_provider).strip().lower()
         default_model = "llama3.2:3b" if provider == "ollama" else "llama-3.1-8b-instant"
+        mode = os.getenv("LLM_MODE", "on").strip().lower()
+        if mode not in {"off", "shadow", "on"}:
+            mode = "on"
         return cls(
             provider=provider,
             model=os.getenv("LLM_MODEL", default_model).strip(),
@@ -69,6 +76,7 @@ class AIGatewayConfig:
             kill_switch=os.getenv("LLM_KILL_SWITCH", "false").lower() == "true",
             vision_model=os.getenv("LLM_VISION_MODEL", "qwen2.5vl:3b").strip(),
             vision_timeout_seconds=float(os.getenv("LLM_VISION_TIMEOUT_SECONDS", "30.0")),
+            mode=mode,
         )
 
 
@@ -201,6 +209,35 @@ class AIGateway:
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     async def complete_json(
+        self,
+        *,
+        system_prompt: str,
+        prompt_sha: str,
+        user_payload: str,
+    ) -> GatewayResult:
+        with _tracer.start_as_current_span("ai.complete_json") as span:
+            span.set_attribute("ai.provider", self.config.provider)
+            span.set_attribute("ai.mode", self.config.mode)
+            if self.config.mode == "off":
+                AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="mode_off").inc()
+                raise AIGatewayError("AI Gateway desativado via LLM_MODE=off.")
+            result = await self._complete_json_inner(
+                system_prompt=system_prompt,
+                prompt_sha=prompt_sha,
+                user_payload=user_payload,
+            )
+            span.set_attribute("ai.cached", result.cached)
+            if self.config.mode == "shadow":
+                return GatewayResult(
+                    content="{}",
+                    provider=f"shadow:{result.provider}",
+                    cached=result.cached,
+                    tokens_in=result.tokens_in,
+                    tokens_out=result.tokens_out,
+                )
+            return result
+
+    async def _complete_json_inner(
         self,
         *,
         system_prompt: str,

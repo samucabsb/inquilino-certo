@@ -41,6 +41,6 @@ def extract_text_from_pdf_bytes(data: bytes) -> str:
     if not text:
         raise InvalidPdfError(
             "PDF sem texto nativo selecionável (possível scan). "
-            "Cole o texto manualmente nesta fase; OCR de fotos entra na Fase 3."
+            "OCR de PDFs escaneados não é suportado nesta versão; cole o texto manualmente."
         )
     return text

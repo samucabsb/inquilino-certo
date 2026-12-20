@@ -1,4 +1,5 @@
-# Multi-stage Dockerfile (T2) — 1 container para PaaS gerenciado (Cloud Run / Fly / Railway)
+# Multi-stage Dockerfile v1.1.0 (T3 + Condicional Multimodal) — 1 container para PaaS gerenciado
+# Nota supply-chain: pine digests @sha256: reais em ambiente com acesso ao Docker Hub/GHCR.
 # Stage 1: build React + TypeScript (Vite)
 FROM node:22-slim AS web-builder
 WORKDIR /web
