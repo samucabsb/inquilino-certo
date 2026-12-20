@@ -54,6 +54,7 @@ def executar_reajuste(
     valor_cobrado_cents: int | None,
     aplicar_deflacao: bool,
     idempotency_key: str | None = None,
+    user_id: str | None = None,
 ) -> tuple[ReajusteResult, str]:
     snapshot = index_provider.get_snapshot()
     result = calcular_reajuste(
@@ -96,6 +97,7 @@ def executar_reajuste(
         result_json=_to_json(asdict(result)),
         created_at_utc=_now_utc_iso(),
         idempotency_key=idempotency_key,
+        user_id=user_id,
     )
     saved = repo.save(record)
     return result, saved.id
@@ -112,6 +114,7 @@ def executar_multa_rescisao(
     valor_cobrado_cents: int | None,
     isencao_transferencia_emprego: bool,
     idempotency_key: str | None = None,
+    user_id: str | None = None,
 ) -> tuple[MultaRescisaoResult, str]:
     result = calcular_multa_rescisao(
         aluguel_cents=aluguel_cents,
@@ -150,6 +153,7 @@ def executar_multa_rescisao(
         result_json=_to_json(asdict(result)),
         created_at_utc=_now_utc_iso(),
         idempotency_key=idempotency_key,
+        user_id=user_id,
     )
     saved = repo.save(record)
     return result, saved.id
@@ -167,6 +171,7 @@ def executar_atraso(
     valor_cobrado_cents: int | None,
     indice_correcao: IndexName | None,
     idempotency_key: str | None = None,
+    user_id: str | None = None,
 ) -> tuple[AtrasoResult, str]:
     snapshot = index_provider.get_snapshot() if indice_correcao is not None else None
     result = calcular_atraso(
@@ -208,6 +213,7 @@ def executar_atraso(
         result_json=_to_json(asdict(result)),
         created_at_utc=_now_utc_iso(),
         idempotency_key=idempotency_key,
+        user_id=user_id,
     )
     saved = repo.save(record)
     return result, saved.id

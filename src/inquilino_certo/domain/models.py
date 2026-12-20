@@ -23,6 +23,7 @@ class SimulationKind(StrEnum):
     REAJUSTE = "reajuste"
     MULTA_RESCISAO = "multa_rescisao"
     ATRASO = "atraso"
+    AUDITORIA_CONTRATO = "auditoria_contrato"
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,3 +104,4 @@ class SimulationRecord:
     result_json: str
     created_at_utc: str
     idempotency_key: str | None
+    user_id: str | None = None

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Header, Query, Request
 
+from inquilino_certo.api.auth_routes import get_optional_user
 from inquilino_certo.api.schemas import (
     AtrasoRequest,
     AtrasoResponse,
@@ -53,6 +54,7 @@ async def post_reajuste(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
 ) -> ReajusteResponse:
     index_provider, repo = _deps(request)
+    user = get_optional_user(request)
     result, sim_id = executar_reajuste(
         index_provider=index_provider,
         repo=repo,
@@ -63,6 +65,7 @@ async def post_reajuste(
         valor_cobrado_cents=payload.valor_cobrado_cents,
         aplicar_deflacao=payload.aplicar_deflacao,
         idempotency_key=idempotency_key,
+        user_id=user.id if user is not None else None,
     )
     return ReajusteResponse(
         simulacao_id=sim_id,
@@ -103,6 +106,7 @@ async def post_multa_rescisao(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
 ) -> MultaRescisaoResponse:
     _, repo = _deps(request)
+    user = get_optional_user(request)
     result, sim_id = executar_multa_rescisao(
         repo=repo,
         aluguel_cents=payload.aluguel_cents,
@@ -113,6 +117,7 @@ async def post_multa_rescisao(
         valor_cobrado_cents=payload.valor_cobrado_cents,
         isencao_transferencia_emprego=payload.isencao_transferencia_emprego,
         idempotency_key=idempotency_key,
+        user_id=user.id if user is not None else None,
     )
     return MultaRescisaoResponse(
         simulacao_id=sim_id,
@@ -140,6 +145,7 @@ async def post_atraso(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=128),
 ) -> AtrasoResponse:
     index_provider, repo = _deps(request)
+    user = get_optional_user(request)
     result, sim_id = executar_atraso(
         index_provider=index_provider,
         repo=repo,
@@ -151,6 +157,7 @@ async def post_atraso(
         valor_cobrado_cents=payload.valor_cobrado_cents,
         indice_correcao=payload.indice_correcao,
         idempotency_key=idempotency_key,
+        user_id=user.id if user is not None else None,
     )
     return AtrasoResponse(
         simulacao_id=sim_id,
@@ -175,7 +182,8 @@ async def listar_simulacoes(
     limit: int = Query(default=20, ge=1, le=50),
 ) -> SimulationListResponse:
     _, repo = _deps(request)
-    records = repo.list_recent(limit=limit)
+    user = get_optional_user(request)
+    records = repo.list_recent(limit=limit, user_id=user.id if user is not None else None)
     return SimulationListResponse(
         items=[
             SimulationSummaryDTO(

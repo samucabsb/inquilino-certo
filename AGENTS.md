@@ -1,14 +1,15 @@
 # AGENTS.md — Inquilino Certo
 
 Projeto solo de auditoria neutra de contratos de aluguel e encargos locatícios (PT-BR).
-**Tier atual:** `T2` (Fase 1 — motor determinístico + React/TS + SQLite WAL, zero LLM em runtime).
+**Tier atual:** `T3` (Fase 2 — motor determinístico + RAG FTS5 SHA-256 + AI Gateway fail-closed + Auth Argon2id + OTel/`/metrics` + React/TS + SQLite WAL).
 **Vereditos neutros:** `Confere` | `Diverge` | `Dados insuficientes`. Nunca promete causa ganha nem substitui advogado.
 
 ## Comandos exatos
-- `make lint` — ruff check/format + mypy --strict + import-linter + tsc + eslint
+- `make lint` — ruff check/format + mypy --strict + import-linter + bandit + tsc + eslint
 - `make test` — pytest (offline: `HF_HUB_OFFLINE=1`) + vitest
 - `make openapi-sync` — regenera `openapi.json` e `apps/web/src/api/schema.d.ts` e falha se houver drift
 - `make smoke` — importa `inquilino_certo.api.app` sem dev-deps (`--no-dev`)
+- `make evals` — executa evals isolados com Golden Set sintético + verificação `holdouts.sha256.json`
 - `make check` — gate completo pré-PR (mesma ordem do CI)
 
 ## Regras inegociáveis

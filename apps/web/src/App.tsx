@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { fetchIndices, type IndexInfoResponse } from "./api/client";
 import { AtrasoForm } from "./components/AtrasoForm";
+import { AuthBar } from "./components/AuthBar";
+import { ContratoAuditForm } from "./components/ContratoAuditForm";
 import { HistoricoPanel } from "./components/HistoricoPanel";
 import { MultaRescisaoForm } from "./components/MultaRescisaoForm";
 import { ReajusteForm } from "./components/ReajusteForm";
 
-type TabId = "reajuste" | "multa" | "atraso" | "historico";
+type TabId = "reajuste" | "multa" | "atraso" | "contrato" | "historico";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "reajuste", label: "Reajuste" },
   { id: "multa", label: "Multa de rescisão" },
   { id: "atraso", label: "Atraso" },
+  { id: "contrato", label: "Auditar contrato" },
   { id: "historico", label: "Histórico" },
 ];
 
@@ -34,13 +37,15 @@ export function App() {
       <header className="site-header">
         <div className="brand-row">
           <h1 className="brand-title">Inquilino Certo</h1>
-          <span className="tier-pill">Fase 1 • Cálculo determinístico</span>
+          <span className="tier-pill">Fase 2 (T3) • Motor + RAG legal</span>
         </div>
         <p className="brand-subtitle">
           Confira reajuste anual, multa proporcional de rescisão e atraso com memória de
           cálculo transparente.
         </p>
       </header>
+
+      <AuthBar onAuthChange={bumpHistory} />
 
       <aside className="legal-banner" aria-label="Aviso legal">
         <strong>Aviso informativo:</strong> os resultados usam classificação neutra (
@@ -90,6 +95,14 @@ export function App() {
           hidden={activeTab !== "atraso"}
         >
           <AtrasoForm onSuccess={bumpHistory} />
+        </div>
+        <div
+          id="panel-contrato"
+          role="tabpanel"
+          aria-labelledby="tab-contrato"
+          hidden={activeTab !== "contrato"}
+        >
+          <ContratoAuditForm onSuccess={bumpHistory} />
         </div>
         <div
           id="panel-historico"

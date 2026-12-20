@@ -140,6 +140,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register */
+        post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        /** Delete Me */
+        delete: operations["delete_me_api_v1_auth_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buscar Base Legal */
+        get: operations["buscar_base_legal_api_v1_rag_buscar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/extrair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extrair Contrato */
+        post: operations["extrair_contrato_api_v1_contratos_extrair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/auditar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Auditar Contrato */
+        post: operations["auditar_contrato_api_v1_contratos_auditar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -199,6 +319,101 @@ export interface components {
             /** Observacoes */
             observacoes: string[];
         };
+        /** AuditContractRequest */
+        AuditContractRequest: {
+            /**
+             * Confirmado Pelo Usuario
+             * @description Obrigatório true: garante etapa HITL antes do veredito.
+             */
+            confirmado_pelo_usuario: boolean;
+            /** Aluguel Cents */
+            aluguel_cents?: number | null;
+            indice?: components["schemas"]["IndexName"] | null;
+            /** Multa Base Alugueis */
+            multa_base_alugueis?: string | null;
+            /** Prazo Meses */
+            prazo_meses?: number | null;
+            /**
+             * Clausulas Texto
+             * @default
+             */
+            clausulas_texto: string;
+        };
+        /** AuditContractResponse */
+        AuditContractResponse: {
+            /** Simulacao Id */
+            simulacao_id: string;
+            veredito: components["schemas"]["Verdict"];
+            /** Achados */
+            achados: components["schemas"]["AuditFindingDTO"][];
+            /** Evidencias Legais */
+            evidencias_legais: components["schemas"]["LegalArticleDTO"][];
+            /** Resumo Ia */
+            resumo_ia: string | null;
+            /** Provider Usado */
+            provider_usado: string;
+            /** Prompt Injection Detectado */
+            prompt_injection_detectado: boolean;
+            /** Pii Mascarados */
+            pii_mascarados: number;
+            /** Observacoes */
+            observacoes: string[];
+        };
+        /** AuditFindingDTO */
+        AuditFindingDTO: {
+            /** Tema */
+            tema: string;
+            veredito: components["schemas"]["Verdict"];
+            /** Detalhe */
+            detalhe: string;
+            /** Citacao Sugerida */
+            citacao_sugerida: string | null;
+        };
+        /** AuthCredentialsRequest */
+        AuthCredentialsRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** AuthUserResponse */
+        AuthUserResponse: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+        };
+        /** Body_extrair_contrato_api_v1_contratos_extrair_post */
+        Body_extrair_contrato_api_v1_contratos_extrair_post: {
+            /** Texto */
+            texto?: string | null;
+            /** Arquivo */
+            arquivo?: string | null;
+        };
+        /** ExtractContractResponse */
+        ExtractContractResponse: {
+            /** Exige Confirmacao Humana */
+            exige_confirmacao_humana: boolean;
+            /** Aluguel Cents */
+            aluguel_cents: number | null;
+            indice: components["schemas"]["IndexName"] | null;
+            /** Multa Base Alugueis */
+            multa_base_alugueis: string | null;
+            /** Prazo Meses */
+            prazo_meses: number | null;
+            /** Data Inicio */
+            data_inicio: string | null;
+            /** Data Fim */
+            data_fim: string | null;
+            /** Clausulas Atencao */
+            clausulas_atencao: string[];
+            /** Pii Mascarados */
+            pii_mascarados: number;
+            /** Prompt Injection Detectado */
+            prompt_injection_detectado: boolean;
+            /** Texto Redigido Preview */
+            texto_redigido_preview: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -229,6 +444,21 @@ export interface components {
          * @enum {string}
          */
         IndexName: "IPCA" | "IGP-M";
+        /** LegalArticleDTO */
+        LegalArticleDTO: {
+            /** Id */
+            id: string;
+            /** Lei */
+            lei: string;
+            /** Artigo */
+            artigo: string;
+            /** Citacao */
+            citacao: string;
+            /** Url */
+            url: string;
+            /** Texto */
+            texto: string;
+        };
         /** MultaRescisaoRequest */
         MultaRescisaoRequest: {
             /** Aluguel Cents */
@@ -302,6 +532,16 @@ export interface components {
             /** Observacoes */
             observacoes: string[];
         };
+        /** RagSearchResponse */
+        RagSearchResponse: {
+            veredito: components["schemas"]["Verdict"];
+            /** Corpus Version */
+            corpus_version: string;
+            /** Corpus Sha256 */
+            corpus_sha256: string;
+            /** Resultados */
+            resultados: components["schemas"]["LegalArticleDTO"][];
+        };
         /** ReajusteLinhaDTO */
         ReajusteLinhaDTO: {
             /** Competencia */
@@ -363,7 +603,7 @@ export interface components {
          * SimulationKind
          * @enum {string}
          */
-        SimulationKind: "reajuste" | "multa_rescisao" | "atraso";
+        SimulationKind: "reajuste" | "multa_rescisao" | "atraso" | "auditoria_contrato";
         /** SimulationListResponse */
         SimulationListResponse: {
             /** Items */
@@ -621,6 +861,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimulationListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthCredentialsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthCredentialsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUserResponse"];
+                };
+            };
+        };
+    };
+    delete_me_api_v1_auth_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    buscar_base_legal_api_v1_rag_buscar_get: {
+        parameters: {
+            query: {
+                q: string;
+                top_k?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extrair_contrato_api_v1_contratos_extrair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_extrair_contrato_api_v1_contratos_extrair_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractContractResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auditar_contrato_api_v1_contratos_auditar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditContractRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditContractResponse"];
                 };
             };
             /** @description Validation Error */

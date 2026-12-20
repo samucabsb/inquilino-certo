@@ -1,0 +1,24 @@
+{
+  "version": "2.0.0",
+  "default_local_provider": "ollama",
+  "default_local_model": "llama3.2:3b",
+  "default_cloud_provider": "groq",
+  "default_cloud_model": "llama-3.1-8b-instant",
+  "temperature": 0.0,
+  "max_input_tokens": 4000,
+  "max_output_tokens": 700,
+  "corpus_version": "2026-12-20",
+  "corpus_sha256": "ccaa959440e4f95d9385f960ba12d1be3eed5b3695bcb175a667559b4f17d54a",
+  "prompts": {
+    "extrair_contrato": {
+      "file": "prompts/extrair_contrato.md",
+      "version": "1.0",
+      "sha256": "884719fecd0233332460647f52c482b258a21bc6d958b08e3691833ec0e3050c"
+    },
+    "auditar_contrato": {
+      "file": "prompts/auditar_contrato.md",
+      "version": "1.0",
+      "sha256": "b743af37268420076dc6181483cf678be4f589542a7b9fa0acedec3595fb568d"
+    }
+  }
+}

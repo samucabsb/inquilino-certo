@@ -37,6 +37,8 @@ ENV PATH="/app/.venv/bin:${PATH}" \
 COPY --from=py-builder --chown=appuser:appuser /app /app
 COPY --from=web-builder --chown=appuser:appuser /web/dist /app/static
 COPY --chown=appuser:appuser data/indices_snapshot.json /app/data/indices_snapshot.json
+COPY --chown=appuser:appuser data/legal_corpus.json /app/data/legal_corpus.json
+COPY --chown=appuser:appuser prompts /app/prompts
 
 USER appuser
 EXPOSE 8000
@@ -44,4 +46,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)" || exit 1
 
-CMD ["uvicorn", "inquilino_certo.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "inquilino_certo.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

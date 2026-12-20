@@ -35,14 +35,46 @@ jobs:
       - name: Fitness function de arquitetura (import-linter)
         run: uv run lint-imports
 
+      - name: Segurança estática Python (bandit)
+        run: uv run bandit -r src -q
+
       - name: Testes (TDD — estritamente offline)
         env:
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
         run: uv run pytest --cov=inquilino_certo --cov-report=term-missing
 
+      - name: Evals isolados (Golden Set SHA-256 + catraca)
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: uv run python evals/run_evals.py
+
       - name: Smoke check de imports sem dev-deps
         run: uv run --frozen --no-dev python -c "import inquilino_certo.api.app as m; assert m.app is not None"
+
+      - name: Drill de Backup & Restore SQLite (SHA-256)
+        run: |
+          uv run python -c "
+          import hashlib, shutil, sqlite3
+          from pathlib import Path
+          src = Path('/tmp/ic_src.db')
+          bak = Path('/tmp/ic_bak.db')
+          rest = Path('/tmp/ic_rest.db')
+          for p in (src, bak, rest):
+              p.unlink(missing_ok=True)
+          c = sqlite3.connect(src)
+          c.execute('CREATE TABLE probe (k TEXT PRIMARY KEY, v TEXT)')
+          c.execute('INSERT INTO probe VALUES (?, ?)', ('ok', 'inquilino-certo'))
+          c.commit(); c.close()
+          shutil.copy2(src, bak)
+          h_bak = hashlib.sha256(bak.read_bytes()).hexdigest()
+          shutil.copy2(bak, rest)
+          assert hashlib.sha256(rest.read_bytes()).hexdigest() == h_bak
+          c2 = sqlite3.connect(rest)
+          assert c2.execute('SELECT v FROM probe WHERE k = ?', ('ok',)).fetchone() == ('inquilino-certo',)
+          c2.close()
+          print('BACKUP/RESTORE DRILL OK:', h_bak)
+          "
 
       - name: Validar contrato OpenAPI versionado
         run: |

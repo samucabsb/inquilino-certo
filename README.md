@@ -4,8 +4,8 @@ Ferramenta web em português (BR) para conferir **reajuste anual de aluguel**, *
 
 > **Aviso legal:** o **Inquilino Certo** oferece apoio informativo com base em parâmetros públicos e na Lei do Inquilinato (Lei nº 8.245/1991) e no Código Civil. **Não promete causa ganha, não emite parecer jurídico definitivo e não substitui advogado.**
 
-- **Status atual:** Fase 1 (`T2` — App Web / API enxuta, sem LLM em runtime).
-- **Roadmap:** Fase 2 (`T3` — base RAG legal + auditoria de contrato PDF/foto via Groq/Ollama) e Fase 3 (`T3` — vistoria inteligente multimodal).
+- **Status atual:** Fase 2 (`T3` — motor determinístico + RAG oficial FTS5 SHA-256 + AI Gateway *fail-closed* `Ollama`/`Groq`/`Stub` + Auth `Argon2id` + OTel/`/metrics`).
+- **Roadmap:** Fase 3 (`T3` + condicional Multimodal — fotos de vistoria entrada/saída, EXIF stripper em bytes e relatório objetivo de contestação).
 
 ## Arquitetura (Fase 1 em runtime)
 

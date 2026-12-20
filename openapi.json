@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Inquilino Certo API",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/health/live": {
@@ -313,6 +313,272 @@
           }
         }
       }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Register",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthCredentialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthCredentialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Me",
+        "operationId": "me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete Me",
+        "operationId": "delete_me_api_v1_auth_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/rag/buscar": {
+      "get": {
+        "tags": [
+          "rag-e-contratos"
+        ],
+        "summary": "Buscar Base Legal",
+        "operationId": "buscar_base_legal_api_v1_rag_buscar_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 8,
+              "minimum": 1,
+              "default": 4,
+              "title": "Top K"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/extrair": {
+      "post": {
+        "tags": [
+          "rag-e-contratos"
+        ],
+        "summary": "Extrair Contrato",
+        "operationId": "extrair_contrato_api_v1_contratos_extrair_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_extrair_contrato_api_v1_contratos_extrair_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractContractResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contratos/auditar": {
+      "post": {
+        "tags": [
+          "rag-e-contratos"
+        ],
+        "summary": "Auditar Contrato",
+        "operationId": "auditar_contrato_api_v1_contratos_auditar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditContractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditContractResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -493,6 +759,359 @@
         ],
         "title": "AtrasoResponse"
       },
+      "AuditContractRequest": {
+        "properties": {
+          "confirmado_pelo_usuario": {
+            "type": "boolean",
+            "title": "Confirmado Pelo Usuario",
+            "description": "Obrigatório true: garante etapa HITL antes do veredito."
+          },
+          "aluguel_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aluguel Cents"
+          },
+          "indice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndexName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "multa_base_alugueis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multa Base Alugueis"
+          },
+          "prazo_meses": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prazo Meses"
+          },
+          "clausulas_texto": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Clausulas Texto",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirmado_pelo_usuario"
+        ],
+        "title": "AuditContractRequest"
+      },
+      "AuditContractResponse": {
+        "properties": {
+          "simulacao_id": {
+            "type": "string",
+            "title": "Simulacao Id"
+          },
+          "veredito": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "achados": {
+            "items": {
+              "$ref": "#/components/schemas/AuditFindingDTO"
+            },
+            "type": "array",
+            "title": "Achados"
+          },
+          "evidencias_legais": {
+            "items": {
+              "$ref": "#/components/schemas/LegalArticleDTO"
+            },
+            "type": "array",
+            "title": "Evidencias Legais"
+          },
+          "resumo_ia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumo Ia"
+          },
+          "provider_usado": {
+            "type": "string",
+            "title": "Provider Usado"
+          },
+          "prompt_injection_detectado": {
+            "type": "boolean",
+            "title": "Prompt Injection Detectado"
+          },
+          "pii_mascarados": {
+            "type": "integer",
+            "title": "Pii Mascarados"
+          },
+          "observacoes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Observacoes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "simulacao_id",
+          "veredito",
+          "achados",
+          "evidencias_legais",
+          "resumo_ia",
+          "provider_usado",
+          "prompt_injection_detectado",
+          "pii_mascarados",
+          "observacoes"
+        ],
+        "title": "AuditContractResponse"
+      },
+      "AuditFindingDTO": {
+        "properties": {
+          "tema": {
+            "type": "string",
+            "title": "Tema"
+          },
+          "veredito": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "detalhe": {
+            "type": "string",
+            "title": "Detalhe"
+          },
+          "citacao_sugerida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citacao Sugerida"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tema",
+          "veredito",
+          "detalhe",
+          "citacao_sugerida"
+        ],
+        "title": "AuditFindingDTO"
+      },
+      "AuthCredentialsRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 5,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "AuthCredentialsRequest"
+      },
+      "AuthUserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "AuthUserResponse"
+      },
+      "Body_extrair_contrato_api_v1_contratos_extrair_post": {
+        "properties": {
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto"
+          },
+          "arquivo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arquivo"
+          }
+        },
+        "type": "object",
+        "title": "Body_extrair_contrato_api_v1_contratos_extrair_post"
+      },
+      "ExtractContractResponse": {
+        "properties": {
+          "exige_confirmacao_humana": {
+            "type": "boolean",
+            "title": "Exige Confirmacao Humana"
+          },
+          "aluguel_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aluguel Cents"
+          },
+          "indice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndexName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "multa_base_alugueis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multa Base Alugueis"
+          },
+          "prazo_meses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prazo Meses"
+          },
+          "data_inicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Inicio"
+          },
+          "data_fim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Fim"
+          },
+          "clausulas_atencao": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Clausulas Atencao"
+          },
+          "pii_mascarados": {
+            "type": "integer",
+            "title": "Pii Mascarados"
+          },
+          "prompt_injection_detectado": {
+            "type": "boolean",
+            "title": "Prompt Injection Detectado"
+          },
+          "texto_redigido_preview": {
+            "type": "string",
+            "title": "Texto Redigido Preview"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exige_confirmacao_humana",
+          "aluguel_cents",
+          "indice",
+          "multa_base_alugueis",
+          "prazo_meses",
+          "data_inicio",
+          "data_fim",
+          "clausulas_atencao",
+          "pii_mascarados",
+          "prompt_injection_detectado",
+          "texto_redigido_preview"
+        ],
+        "title": "ExtractContractResponse"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -567,6 +1186,45 @@
           "IGP-M"
         ],
         "title": "IndexName"
+      },
+      "LegalArticleDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "lei": {
+            "type": "string",
+            "title": "Lei"
+          },
+          "artigo": {
+            "type": "string",
+            "title": "Artigo"
+          },
+          "citacao": {
+            "type": "string",
+            "title": "Citacao"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "lei",
+          "artigo",
+          "citacao",
+          "url",
+          "texto"
+        ],
+        "title": "LegalArticleDTO"
       },
       "MultaRescisaoRequest": {
         "properties": {
@@ -728,6 +1386,37 @@
           "observacoes"
         ],
         "title": "MultaRescisaoResponse"
+      },
+      "RagSearchResponse": {
+        "properties": {
+          "veredito": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "corpus_version": {
+            "type": "string",
+            "title": "Corpus Version"
+          },
+          "corpus_sha256": {
+            "type": "string",
+            "title": "Corpus Sha256"
+          },
+          "resultados": {
+            "items": {
+              "$ref": "#/components/schemas/LegalArticleDTO"
+            },
+            "type": "array",
+            "title": "Resultados"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "veredito",
+          "corpus_version",
+          "corpus_sha256",
+          "resultados"
+        ],
+        "title": "RagSearchResponse"
       },
       "ReajusteLinhaDTO": {
         "properties": {
@@ -934,7 +1623,8 @@
         "enum": [
           "reajuste",
           "multa_rescisao",
-          "atraso"
+          "atraso",
+          "auditoria_contrato"
         ],
         "title": "SimulationKind"
       },

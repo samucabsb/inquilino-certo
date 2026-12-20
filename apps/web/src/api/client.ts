@@ -9,6 +9,11 @@ export type AtrasoRequest = components["schemas"]["AtrasoRequest"];
 export type AtrasoResponse = components["schemas"]["AtrasoResponse"];
 export type SimulationListResponse = components["schemas"]["SimulationListResponse"];
 export type Verdict = components["schemas"]["Verdict"];
+export type ExtractContractResponse = components["schemas"]["ExtractContractResponse"];
+export type AuditContractRequest = components["schemas"]["AuditContractRequest"];
+export type AuditContractResponse = components["schemas"]["AuditContractResponse"];
+export type AuthUserResponse = components["schemas"]["AuthUserResponse"];
+export type AuthCredentialsRequest = components["schemas"]["AuthCredentialsRequest"];
 
 export interface ProblemDetails {
   type?: string;
@@ -37,6 +42,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     const response = await fetch(url, {
       ...init,
+      credentials: "same-origin",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
@@ -115,4 +121,59 @@ export function calcularAtrasoApi(
 
 export function fetchSimulacoes(limit = 20): Promise<SimulationListResponse> {
   return requestJson<SimulationListResponse>(`/api/v1/simulacoes?limit=${limit}`);
+}
+
+export async function extrairContratoApi(input: {
+  texto?: string;
+  arquivo?: File | null;
+}): Promise<ExtractContractResponse> {
+  const form = new FormData();
+  if (input.texto && input.texto.trim()) form.append("texto", input.texto);
+  if (input.arquivo) form.append("arquivo", input.arquivo);
+
+  const response = await fetch("/api/v1/contratos/extrair", {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  if (!response.ok) {
+    let detail = "Não foi possível extrair o contrato.";
+    try {
+      const problem = (await response.json()) as ProblemDetails;
+      if (problem.detail) detail = problem.detail;
+    } catch {
+      // mantém mensagem padrão
+    }
+    throw new ApiError(detail, response.status);
+  }
+  return (await response.json()) as ExtractContractResponse;
+}
+
+export function auditarContratoApi(payload: AuditContractRequest): Promise<AuditContractResponse> {
+  return requestJson<AuditContractResponse>("/api/v1/contratos/auditar", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function registerApi(payload: AuthCredentialsRequest): Promise<AuthUserResponse> {
+  return requestJson<AuthUserResponse>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function loginApi(payload: AuthCredentialsRequest): Promise<AuthUserResponse> {
+  return requestJson<AuthUserResponse>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function logoutApi(): Promise<void> {
+  await fetch("/api/v1/auth/logout", { method: "POST", credentials: "same-origin" });
+}
+
+export function fetchMeApi(): Promise<AuthUserResponse> {
+  return requestJson<AuthUserResponse>("/api/v1/auth/me");
 }

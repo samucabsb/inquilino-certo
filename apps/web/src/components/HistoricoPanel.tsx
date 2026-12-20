@@ -12,6 +12,7 @@ const KIND_LABELS: Record<string, string> = {
   reajuste: "Reajuste",
   multa_rescisao: "Multa de rescisão",
   atraso: "Atraso",
+  auditoria_contrato: "Auditoria de contrato",
 };
 
 export function HistoricoPanel({

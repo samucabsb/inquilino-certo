@@ -22,6 +22,9 @@ describe("App — 4 estados e acessibilidade", () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockImplementation((input) => {
       const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Sem sessão." }), { status: 401 }));
+      }
       if (url.includes("/api/v1/indices")) {
         return Promise.resolve(
           new Response(
@@ -91,6 +94,9 @@ describe("App — 4 estados e acessibilidade", () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation((input) => {
       const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Sem sessão." }), { status: 401 }));
+      }
       if (url.includes("/api/v1/indices")) {
         return Promise.resolve(
           new Response(
@@ -104,6 +110,9 @@ describe("App — 4 estados e acessibilidade", () => {
             { status: 200 },
           ),
         );
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Sem sessão." }), { status: 401 }));
       }
       if (url.includes("/api/v1/calculos/reajuste")) {
         return Promise.resolve(

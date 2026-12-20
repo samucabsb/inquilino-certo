@@ -13,13 +13,24 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from inquilino_certo.api.audit_routes import router as audit_router
+from inquilino_certo.api.auth_routes import router as auth_router
 from inquilino_certo.api.logging_config import configure_logging
 from inquilino_certo.api.routes import router as api_router
 from inquilino_certo.api.schemas import HealthResponse, StatusResponse
+from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayConfig
+from inquilino_certo.infrastructure.auth_repo import AuthRepository
 from inquilino_certo.infrastructure.index_loader import StaticIndexProvider, load_index_snapshot
+from inquilino_certo.infrastructure.legal_rag import load_legal_rag_index
+from inquilino_certo.infrastructure.metrics import (
+    HTTP_REQUEST_DURATION,
+    HTTP_REQUESTS_TOTAL,
+    configure_otel,
+)
 from inquilino_certo.infrastructure.sqlite_repo import SqliteSimulationRepository
 
 logger = logging.getLogger("inquilino_certo.api")
@@ -55,9 +66,11 @@ def create_app(
     env: str | None = None,
     db_path: Path | None = None,
     snapshot_path: Path | None = None,
+    corpus_path: Path | None = None,
     static_web_dir: Path | None = None,
+    ai_gateway_config: AIGatewayConfig | None = None,
 ) -> FastAPI:
-    app_env = env or os.getenv("APP_ENV", "local")
+    app_env: str = env if env is not None else os.getenv("APP_ENV", "local")
     commit_sha = os.getenv("APP_COMMIT_SHA", "dev")
     log_level = os.getenv("LOG_LEVEL", "INFO")
     busy_timeout_ms = int(os.getenv("SQLITE_BUSY_TIMEOUT_MS", "5000"))
@@ -65,19 +78,30 @@ def create_app(
     resolved_snapshot = snapshot_path or Path(
         os.getenv("INDICES_SNAPSHOT_PATH", "data/indices_snapshot.json")
     )
+    resolved_corpus = corpus_path or Path(os.getenv("LEGAL_CORPUS_PATH", "data/legal_corpus.json"))
     resolved_static = static_web_dir or Path(os.getenv("STATIC_WEB_DIR", "apps/web/dist"))
     cors_origins = _parse_cors_origins(
         os.getenv("CORS_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173")
     )
 
     configure_logging(log_level)
+    configure_otel(env=app_env)
 
     @asynccontextmanager
     async def lifespan(instance: FastAPI) -> AsyncIterator[None]:
         snapshot = load_index_snapshot(resolved_snapshot)
+        legal_rag = load_legal_rag_index(resolved_corpus)
         repo = SqliteSimulationRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
+        auth_repo = AuthRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
+        gw_cfg = ai_gateway_config or AIGatewayConfig.from_env(env=app_env)
+        ai_gateway = AIGateway(gw_cfg)
+
+        instance.state.app_env = app_env
         instance.state.index_provider = StaticIndexProvider(snapshot)
+        instance.state.legal_rag = legal_rag
         instance.state.simulation_repo = repo
+        instance.state.auth_repo = auth_repo
+        instance.state.ai_gateway = ai_gateway
         instance.state.snapshot_version = snapshot.version
         logger.info(
             "app_started",
@@ -85,18 +109,23 @@ def create_app(
                 "env": app_env,
                 "commit_sha": commit_sha,
                 "snapshot_version": snapshot.version,
+                "corpus_version": legal_rag.version,
+                "llm_provider": gw_cfg.provider,
             },
         )
         try:
             yield
         finally:
+            await ai_gateway.aclose()
+            legal_rag.close()
+            auth_repo.close()
             repo.close()
             logger.info("app_stopped", extra={"env": app_env, "commit_sha": commit_sha})
 
     is_local = app_env == "local"
     instance = FastAPI(
         title="Inquilino Certo API",
-        version="0.1.0",
+        version="0.2.0",
         lifespan=lifespan,
         docs_url="/docs" if is_local else None,
         redoc_url="/redoc" if is_local else None,
@@ -107,7 +136,8 @@ def create_app(
         instance.add_middleware(
             CORSMiddleware,
             allow_origins=cors_origins,
-            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
             allow_headers=["Content-Type", "Idempotency-Key", "X-Request-ID"],
         )
 
@@ -119,7 +149,16 @@ def create_app(
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         started = time.perf_counter()
         response = await call_next(request)
-        duration_ms = round((time.perf_counter() - started) * 1000, 2)
+        elapsed_s = time.perf_counter() - started
+        duration_ms = round(elapsed_s * 1000, 2)
+        HTTP_REQUESTS_TOTAL.labels(
+            method=request.method,
+            path=request.url.path,
+            status=str(response.status_code),
+        ).inc()
+        HTTP_REQUEST_DURATION.labels(method=request.method, path=request.url.path).observe(
+            elapsed_s
+        )
         response.headers["X-Request-ID"] = req_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
@@ -209,7 +248,13 @@ def create_app(
             snapshot_version=snap_version,
         )
 
+    @instance.get("/metrics", include_in_schema=False)
+    async def metrics() -> Response:
+        return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
     instance.include_router(api_router)
+    instance.include_router(auth_router)
+    instance.include_router(audit_router)
 
     if resolved_static.is_dir():
         instance.mount("/", StaticFiles(directory=str(resolved_static), html=True), name="web")
