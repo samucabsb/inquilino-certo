@@ -1,4 +1,4 @@
-# pre-commit — Inquilino Certo (T2)
+# pre-commit — Inquilino Certo (v1.1.0, T3 + Multimodal)
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

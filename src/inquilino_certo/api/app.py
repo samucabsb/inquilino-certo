@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from inquilino_certo.api.audit_routes import router as audit_router
@@ -41,6 +42,17 @@ from inquilino_certo.infrastructure.metrics import (
 from inquilino_certo.infrastructure.sqlite_repo import SqliteSimulationRepository
 
 logger = logging.getLogger("inquilino_certo.api")
+_tracer = trace.get_tracer("inquilino_certo.api")
+
+_CSP_HEADER = (
+    "default-src 'self'; "
+    "img-src 'self' blob: data:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "script-src 'self'; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'"
+)
 
 
 def _problem_response(
@@ -136,7 +148,7 @@ def create_app(
     is_local = app_env == "local"
     instance = FastAPI(
         title="Inquilino Certo API",
-        version="0.2.0",
+        version="1.1.0",
         lifespan=lifespan,
         docs_url="/docs" if is_local else None,
         redoc_url="/redoc" if is_local else None,
@@ -159,32 +171,39 @@ def create_app(
     ) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         started = time.perf_counter()
-        response = await call_next(request)
-        elapsed_s = time.perf_counter() - started
-        duration_ms = round(elapsed_s * 1000, 2)
-        matched_route = request.scope.get("route")
-        route_template = str(getattr(matched_route, "path", "unmatched"))
-        HTTP_REQUESTS_TOTAL.labels(
-            method=request.method,
-            path=route_template,
-            status=str(response.status_code),
-        ).inc()
-        HTTP_REQUEST_DURATION.labels(method=request.method, path=route_template).observe(elapsed_s)
-        response.headers["X-Request-ID"] = req_id
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        logger.info(
-            "http_request",
-            extra={
-                "request_id": req_id,
-                "method": request.method,
-                "path": request.url.path,
-                "status_code": response.status_code,
-                "duration_ms": duration_ms,
-            },
-        )
-        return response
+        with _tracer.start_as_current_span("http.request") as span:
+            response = await call_next(request)
+            elapsed_s = time.perf_counter() - started
+            duration_ms = round(elapsed_s * 1000, 2)
+            matched_route = request.scope.get("route")
+            route_template = str(getattr(matched_route, "path", "unmatched"))
+            span.set_attribute("http.method", request.method)
+            span.set_attribute("http.route", route_template)
+            span.set_attribute("http.status_code", response.status_code)
+            HTTP_REQUESTS_TOTAL.labels(
+                method=request.method,
+                path=route_template,
+                status=str(response.status_code),
+            ).inc()
+            HTTP_REQUEST_DURATION.labels(method=request.method, path=route_template).observe(
+                elapsed_s
+            )
+            response.headers["X-Request-ID"] = req_id
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            response.headers["Content-Security-Policy"] = _CSP_HEADER
+            logger.info(
+                "http_request",
+                extra={
+                    "request_id": req_id,
+                    "method": request.method,
+                    "path": route_template,
+                    "status_code": response.status_code,
+                    "duration_ms": duration_ms,
+                },
+            )
+            return response
 
     @instance.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:

@@ -1,4 +1,4 @@
-# CI Inquilino Certo (T2) — Actions pinadas por SHA completo (supply-chain hardening).
+# CI Inquilino Certo v1.1.0 (T3 + Condicional Multimodal) — Actions pinadas por SHA completo.
 name: CI
 
 on:
@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -38,11 +40,11 @@ jobs:
       - name: Segurança estática Python (bandit)
         run: uv run bandit -r src -q
 
-      - name: Testes (TDD — estritamente offline)
+      - name: Testes (TDD — estritamente offline, cobertura >= 85%)
         env:
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
-        run: uv run pytest --cov=inquilino_certo --cov-report=term-missing
+        run: uv run pytest --cov=inquilino_certo --cov-report=term-missing --cov-fail-under=85
 
       - name: Evals isolados (Golden Set SHA-256 + catraca)
         env:
@@ -52,29 +54,67 @@ jobs:
       - name: Smoke check de imports sem dev-deps
         run: uv run --frozen --no-dev python -c "import inquilino_certo.api.app as m; assert m.app is not None"
 
-      - name: Drill de Backup & Restore SQLite (SHA-256)
+      - name: Drill de Backup & Restore SQLite WAL (repositórios reais + SHA-256)
         run: |
           uv run python -c "
-          import hashlib, shutil, sqlite3
+          import hashlib, sqlite3
           from pathlib import Path
+          from inquilino_certo.domain.models import SimulationKind, SimulationRecord, Verdict
+          from inquilino_certo.infrastructure.auth_repo import AuthRepository
+          from inquilino_certo.infrastructure.sqlite_repo import SqliteSimulationRepository
           src = Path('/tmp/ic_src.db')
           bak = Path('/tmp/ic_bak.db')
           rest = Path('/tmp/ic_rest.db')
           for p in (src, bak, rest):
               p.unlink(missing_ok=True)
-          c = sqlite3.connect(src)
-          c.execute('CREATE TABLE probe (k TEXT PRIMARY KEY, v TEXT)')
-          c.execute('INSERT INTO probe VALUES (?, ?)', ('ok', 'inquilino-certo'))
-          c.commit(); c.close()
-          shutil.copy2(src, bak)
+          sim_repo = SqliteSimulationRepository(src)
+          auth_repo = AuthRepository(src)
+          user = auth_repo.create_user(email='drill@exemplo.com', password='SenhaForte123!')
+          rec = SimulationRecord(
+              id='drill-sim-1',
+              kind=SimulationKind.REAJUSTE,
+              veredito=Verdict.CONFERE,
+              summary='Drill de backup/restore real',
+              payload_json='{}',
+              result_json='{}',
+              created_at_utc='2026-12-20T00:00:00+00:00',
+              idempotency_key='drill-key-1',
+              user_id=user.id,
+              payload_sha256='0' * 64,
+          )
+          sim_repo.save(rec)
+          src_conn = sqlite3.connect(src)
+          bak_conn = sqlite3.connect(bak)
+          try:
+              src_conn.backup(bak_conn)
+          finally:
+              bak_conn.close()
+              src_conn.close()
+          sim_repo.close()
+          auth_repo.close()
           h_bak = hashlib.sha256(bak.read_bytes()).hexdigest()
-          shutil.copy2(bak, rest)
+          bak_conn2 = sqlite3.connect(bak)
+          rest_conn = sqlite3.connect(rest)
+          try:
+              bak_conn2.backup(rest_conn)
+          finally:
+              rest_conn.close()
+              bak_conn2.close()
           assert hashlib.sha256(rest.read_bytes()).hexdigest() == h_bak
-          c2 = sqlite3.connect(rest)
-          assert c2.execute('SELECT v FROM probe WHERE k = ?', ('ok',)).fetchone() == ('inquilino-certo',)
-          c2.close()
+          sim_r = SqliteSimulationRepository(rest)
+          auth_r = AuthRepository(rest)
+          items, _ = sim_r.list_page(limit=5, user_id=user.id)
+          assert len(items) == 1 and items[0].id == 'drill-sim-1'
+          assert auth_r.authenticate(email='drill@exemplo.com', password='SenhaForte123!') is not None
+          sim_r.close()
+          auth_r.close()
           print('BACKUP/RESTORE DRILL OK:', h_bak)
           "
+
+      - name: Varredura de segredos (gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Validar contrato OpenAPI versionado
         run: |
@@ -174,3 +214,23 @@ jobs:
             sleep 0.5
           done
           npm --prefix apps/web run test:e2e
+
+  docker-trivy:
+    name: Container build & scan (Trivy)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build imagem de produção
+        run: docker build -t inquilino-certo:ci .
+
+      - name: Scan de vulnerabilidades (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: inquilino-certo:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH

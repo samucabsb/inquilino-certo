@@ -1,7 +1,7 @@
 # RIPD — Relatório de Impacto à Proteção de Dados (Enxuto — T3)
 
 - **Produto:** Inquilino Certo
-- **Versão / Fase:** Fase 3 (`T3` + Condicional Multimodal) — Atualizado em 2026-12-20
+- **Versão / Fase:** `v1.1.0` — `T3` + Condicional Multimodal — Atualizado em 2026-12-20
 - **Controlador:** Projeto solo de treino (`samucabsb`), sem finalidade comercial ativa.
 
 ## 1. Dados tratados e finalidade
@@ -22,4 +22,4 @@
 
 ## 3. Riscos residuais e mitigação
 - **Reidentificação por contexto livre do contrato:** avisar o usuário antes do envio para não incluir documentos pessoais desnecessários e preferir execução local (`ollama`).
-- **Direitos do titular (art. 18):** exclusão da conta/histórico disponível via API autenticada (`DELETE /api/v1/auth/me` planejado ou remoção direta no banco local).
+- **Direitos do titular (art. 18):** exclusão da conta e histórico disponível diretamente na interface (**Excluir conta** -> `DELETE /api/v1/auth/me`, com confirmação explícita).

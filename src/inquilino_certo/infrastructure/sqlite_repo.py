@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import sqlite3
 import threading
 from pathlib import Path
@@ -196,9 +198,7 @@ class SqliteSimulationRepository:
         fetch_limit = safe_limit + 1
         with self._lock:
             if cursor:
-                if "|" not in cursor:
-                    raise ValueError("Cursor de paginação inválido.")
-                cur_ts, cur_id = cursor.split("|", 1)
+                cur_ts, cur_id = _decode_cursor(cursor)
                 if user_id is not None:
                     rows = self._conn.execute(
                         _SELECT_PAGE_USER_CURSOR_SQL,
@@ -220,7 +220,7 @@ class SqliteSimulationRepository:
         next_cursor: str | None = None
         if has_more and page:
             last = page[-1]
-            next_cursor = f"{last.created_at_utc}|{last.id}"
+            next_cursor = _encode_cursor(last.created_at_utc, last.id)
         return page, next_cursor
 
     def delete_by_user(self, user_id: str) -> None:
@@ -230,6 +230,25 @@ class SqliteSimulationRepository:
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+
+def _encode_cursor(created_at_utc: str, record_id: str) -> str:
+    raw = f"{created_at_utc}|{record_id}".encode()
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> tuple[str, str]:
+    padded = cursor + "=" * (-len(cursor) % 4)
+    try:
+        decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("Cursor de paginação inválido.") from exc
+    if "|" not in decoded:
+        raise ValueError("Cursor de paginação inválido.")
+    cur_ts, cur_id = decoded.split("|", 1)
+    if not cur_ts or not cur_id:
+        raise ValueError("Cursor de paginação inválido.")
+    return cur_ts, cur_id
 
 
 def _row_to_record(row: sqlite3.Row) -> SimulationRecord:

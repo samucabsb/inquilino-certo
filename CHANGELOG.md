@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes do projeto estão documentadas neste arquivo (SemVer).
 
+## [1.1.0] — 2026-12-20
+
+### PR 1 — `fix/p0-p1-corpus-runtime-ux` (`b9dafb3`)
+- **Corpus legal vigente:** re-extraído de `l8245compilado.htm` (`30` artigos, `Art. 4º` Lei nº 12.744/2012 com parágrafo único de transferência, `Art. 22` e `Art. 23` completos sem `[...]`, adicionado `Art. 38`, zero ruído de `SEÇÃO`/`CAPÍTULO`).
+- **Resiliência & Runtime:** cache LRU+TTL limitado e circuit breaker com cooldown/`half-open` em `ai_gateway.py`; Prometheus `/metrics` usando template de rota; `Argon2id` e `pypdf` movidos para `asyncio.to_thread`; prompts carregados 1× no `lifespan` com verificação SHA-256 (`prompts/extrair_contrato.md` removido).
+- **AppSec, HITL & Contratos:** texto redigido completo no fluxo HITL (com flag `texto_truncado`), validação de `citacoes_ids` contra `<evidencias_legais>`, poda de IPs expirados em `_auth_attempts`, hash dummy contra *timing oracle* no login, teto `Content-Length` (`413`) na vistoria, limpeza de flags `VP8X` em WebP, `Idempotency-Key` escopada por usuário (`409 Conflict`) e paginação por cursor em `/api/v1/simulacoes`.
+- **Domínio, RAG & Arquitetura:** preservação de números curtos de artigo (`art 4`, `art 38`), filtro de negações anti-falso-positivo, substituição de `except Exception` por `InvalidOperation`, formatação BRL PT-BR no domínio, orquestração extraída para `application/audit_use_cases.py`, `tokens.css` dividido (`tokens.css` + `base.css` + `components.css`), `VistoriaPairCard.tsx` extraído e botão de exclusão LGPD em `AuthBar.tsx`.
+
+### PR 2 — `chore/evals-ci-t3-anti-drift`
+- **Evals:** Golden Set expandido para `26` casos (`29` checks totais com JPEG EXIF, WebP `VP8X` e allowlist de citações) + `holdouts.sha256.json` atualizado + catraca `piso_conhecido`/`FALHAS_CONHECIDAS`.
+- **Observabilidade & Controles:** spans OpenTelemetry reais (`http.request`, `rag.search`, `ai.complete_json`), `LLM_MODE=off|shadow|on`, cabeçalho `Content-Security-Policy` e `fail_under = 85` no `pytest`.
+- **CI T3 & Anti-Drift:** drill real com `sqlite3.Connection.backup()` sobre os repositórios reais, `gitleaks`, `docker build` + `trivy` (`@sha256:`), Dependabot semanal, Playwright + `axe-core` em claro/escuro + fluxo de erro, e alinhamento documental para `1.1.0`.
+
 ## [1.0.0] — 2026-12-20
 
 Conclusão da jornada planejada (Fases 1, 2 e 3 — Tier `T3` + Condicional Multimodal). **Não há Fase 4 (`T4`):** Airflow, MLflow, Redis/Fila, Kafka e Kubernetes permanecem intencionalmente fora do escopo até existir gatilho numérico real.

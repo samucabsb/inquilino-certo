@@ -132,7 +132,7 @@ export function App() {
               verificável e linguagem neutra.
             </p>
           </div>
-          <span className="tier-pill">v1.0 • T3 + Multimodal</span>
+          <span className="tier-pill">v1.1 • T3 + Multimodal</span>
         </header>
 
         <AuthBar onAuthChange={bumpHistory} />
