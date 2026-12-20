@@ -16,10 +16,14 @@ test("jornada de reajuste + acessibilidade WCAG 2.2 AA", async ({ page }) => {
   await page.getByRole("button", { name: /conferir reajuste/i }).click();
   await expect(page.getByRole("region", { name: /resultado: confere/i })).toBeVisible();
 
-  await page.getByRole("tab", { name: /vistoria/i }).click();
+  const vistoriaTab = page.getByRole("tab", { name: /vistoria/i });
+  await vistoriaTab.scrollIntoViewIfNeeded();
+  await vistoriaTab.click();
   await expect(page.getByRole("heading", { name: /vistoria inteligente/i })).toBeVisible();
 
-  await page.getByRole("tab", { name: /auditar contrato/i }).click();
+  const auditTab = page.getByRole("tab", { name: /auditar contrato/i });
+  await auditTab.scrollIntoViewIfNeeded();
+  await auditTab.click();
   await expect(page.getByRole("heading", { name: /auditar contrato/i })).toBeVisible();
 
   // Sem overflow horizontal em desktop ou mobile
