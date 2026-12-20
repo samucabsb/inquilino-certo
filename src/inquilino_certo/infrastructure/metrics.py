@@ -45,6 +45,12 @@ _OTEL_CONFIGURED = False
 
 
 def configure_otel(*, service_name: str = "inquilino-certo", env: str = "local") -> None:
+    """Configura TracerProvider local para spans (http.request, rag.search, ai.complete_json).
+
+    Nota (anti-overengineering): sem exporter OTLP embutido ainda — spans operam em
+    memória até que haja um collector real (gatilho: adicionar exporter OTLP quando
+    ``OTEL_EXPORTER_OTLP_ENDPOINT`` passar a ser provisionado em staging/produção).
+    """
     global _OTEL_CONFIGURED
     if _OTEL_CONFIGURED:
         return

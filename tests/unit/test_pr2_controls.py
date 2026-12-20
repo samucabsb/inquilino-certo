@@ -34,6 +34,19 @@ def test_llm_mode_off_and_shadow() -> None:
     gw_off = AIGateway(_cfg("off"))
     with pytest.raises(AIGatewayError):
         asyncio.run(gw_off.complete_json(system_prompt="s", prompt_sha="abc", user_payload="hi"))
+    with pytest.raises(AIGatewayError):
+        asyncio.run(
+            gw_off.compare_images_json(
+                system_prompt="s",
+                prompt_sha="abc",
+                ambiente="sala",
+                observacao_usuario="",
+                entrada_bytes=b"1",
+                saida_bytes=b"2",
+                entrada_sha256="a",
+                saida_sha256="b",
+            )
+        )
 
     gw_shadow = AIGateway(_cfg("shadow"))
     res = asyncio.run(
@@ -41,6 +54,37 @@ def test_llm_mode_off_and_shadow() -> None:
     )
     assert res.provider == "shadow:stub"
     assert res.content == "{}"
+
+    res_img = asyncio.run(
+        gw_shadow.compare_images_json(
+            system_prompt="s",
+            prompt_sha="abc",
+            ambiente="sala",
+            observacao_usuario="",
+            entrada_bytes=b"1",
+            saida_bytes=b"2",
+            entrada_sha256="a",
+            saida_sha256="b",
+        )
+    )
+    assert res_img.provider == "shadow:stub"
+    assert res_img.content == "{}"
+
+
+def test_fly_client_ip_requires_explicit_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from inquilino_certo.api.auth_routes import _client_ip
+
+    fake_req = SimpleNamespace(
+        headers={"Fly-Client-IP": "203.0.113.10"},
+        client=SimpleNamespace(host="127.0.0.1"),
+    )
+    monkeypatch.delenv("TRUST_FLY_CLIENT_IP", raising=False)
+    assert _client_ip(fake_req) == "127.0.0.1"  # type: ignore[arg-type]
+
+    monkeypatch.setenv("TRUST_FLY_CLIENT_IP", "true")
+    assert _client_ip(fake_req) == "203.0.113.10"  # type: ignore[arg-type]
 
 
 def test_csp_header_present(tmp_path: Path) -> None:

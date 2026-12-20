@@ -1,4 +1,4 @@
-"""Runner isolado de evals (28 verificações: Golden Set SHA-256 + catraca)."""
+"""Runner isolado de evals (29 verificações: Golden Set SHA-256 + catraca)."""
 
 from __future__ import annotations
 

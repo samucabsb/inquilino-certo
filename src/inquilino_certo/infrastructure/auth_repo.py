@@ -47,8 +47,8 @@ class AuthRepository:
     def __init__(self, db_path: Path, *, busy_timeout_ms: int = 5000) -> None:
         self._lock = threading.Lock()
         self._hasher = PasswordHasher()
-        # Hash dummy para mitigar timing oracle quando e-mail não existe no login.
-        self._dummy_hash = self._hasher.hash("dummy-timing-equalization-value")
+        # Hash dummy aleatório para mitigar timing oracle quando e-mail não existe no login.
+        self._dummy_hash = self._hasher.hash(secrets.token_urlsafe(32))
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(
             str(db_path),

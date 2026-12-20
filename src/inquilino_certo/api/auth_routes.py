@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from collections import defaultdict, deque
 
@@ -21,10 +22,11 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 def _client_ip(request: Request) -> str:
-    # Em PaaS Fly.io, Fly-Client-IP é sobrescrito na borda pela plataforma.
-    fly_ip = request.headers.get("Fly-Client-IP")
-    if fly_ip and fly_ip.strip():
-        return fly_ip.strip()[:64]
+    # Em PaaS Fly.io, ative TRUST_FLY_CLIENT_IP=true (borda sobrescreve Fly-Client-IP).
+    if os.getenv("TRUST_FLY_CLIENT_IP", "false").lower() == "true":
+        fly_ip = request.headers.get("Fly-Client-IP")
+        if fly_ip and fly_ip.strip():
+            return fly_ip.strip()[:64]
     return request.client.host if request.client else "unknown"
 
 

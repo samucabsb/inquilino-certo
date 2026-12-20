@@ -6,9 +6,9 @@
 
 ## Go / No-Go (`[Medido]`)
 - [x] **Lint, formatação & tipos:** `ruff check`, `ruff format --check` (66 arquivos), `mypy --strict` (47 arquivos) — **0 erros**.
-- [x] **Arquitetura verificada por código:** `import-linter` (64 arquivos, 195 dependências) — **`3 kept, 0 broken`**.
-- [x] **AppSec estático & segredos:** `bandit -r src` (**0 issues**, zero `#nosec`), `gitleaks` no CI (SHA-40 verificado), `Content-Security-Policy` ativo, GitHub Actions pinadas por SHA-40 (`checkout`, `setup-uv`, `setup-node`, `gitleaks-action`, `trivy-action`).
-- [x] **Testes offline (`HF_HUB_OFFLINE=1`):** `pytest --cov-fail-under=85` (**61 passed**, **87.15%** cobertura), `vitest` (**4 passed**).
+- [x] **Arquitetura verificada por código:** `import-linter` (64 arquivos, 196 dependências) — **`3 kept, 0 broken`**.
+- [x] **AppSec estático & segredos:** `bandit -r src` (**0 issues**, zero `#nosec`), `gitleaks` no CI (`fetch-depth: 0`, SHA-40 verificado), `Content-Security-Policy` ativo, `TRUST_FLY_CLIENT_IP` opt-in (`false` por padrão), `LLM_MODE=off|shadow|on` em texto e visão, Dependabot `uv`, e GitHub Actions + imagens base do `Dockerfile` (`node:22-slim`, `python:3.12-slim`, `ghcr.io/astral-sh/uv:latest`) pinadas por `@sha256:` reais.
+- [x] **Testes offline (`HF_HUB_OFFLINE=1`):** `pytest --cov-fail-under=85` (**62 passed**, **87.56%** cobertura), `vitest` (**4 passed**).
 - [x] **Evals isolados (lock SHA-256 + catraca):** `evals/run_evals.py` — **`29/29 (100.00%)`** (`26` casos no Golden Set cobrindo busca por artigo `4/17/18/22/23/37/38/406`, semântica, `3` fora de escopo, negações anti-falso-positivo, *prompt injection* PT/EN, `audit-dados-insuficientes`, EXIF strip JPEG/WebP VP8X e allowlist de `citacoes_ids`).
 - [x] **Smoke produção sem dev-deps:** `uv run --frozen --no-dev` — **`SMOKE NO-DEV OK`**.
 - [x] **Contrato OpenAPI ↔ TS:** `openapi.json` (`1.1.0`, `51.172 bytes`) → `apps/web/src/api/schema.d.ts` sincronizado e travado no CI.
@@ -20,5 +20,6 @@
 - [x] **QA E2E & Acessibilidade (`apps/web/e2e/app.spec.ts`):** Playwright + `@axe-core/playwright` (WCAG 2.2 AA) configurado para temas **claro e escuro**, fluxo de erro (`role="alert"`), fluxo de sucesso e troca de abas principais.
 
 ## Pendências conscientes (fora deste ambiente local)
-- [ ] Rodar o job `docker-trivy` no GitHub Actions e pinar os digests `@sha256:` das imagens base (`node:22-slim`, `python:3.12-slim`, `ghcr.io/astral-sh/uv`) em ambiente com acesso ao Docker Hub/GHCR (inacessível a partir deste shell Windows).
+- [ ] Abrir e fazer merge do PR 1 (`fix/p0-p1-corpus-runtime-ux`) e depois do PR 2 (`chore/evals-ci-t3-anti-drift`) para validar os 4/4 jobs do CI (incluindo `docker-trivy`).
+- [ ] No local, o daemon do Docker Desktop retornou `Docker Desktop is unable to start` (CLI/imagetools funcionaram para coletar os digests `@sha256:`); ao iniciar o daemon, rodar `docker build` + smoke non-root (`uid=10001`) + scan Trivy local.
 - [ ] Configurar `staging` + deploy no PaaS gerenciado escolhido (`Cloud Run` / `Fly` / `Railway`) com `APP_ENV=production`, `CORS_ORIGINS` explícito e segredos separados.

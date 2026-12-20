@@ -208,24 +208,33 @@ class AIGateway:
         raw = f"{self.config.provider}|{self.config.model}|{prompt_sha}|{user_payload}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    async def complete_json(
-        self,
-        *,
-        system_prompt: str,
-        prompt_sha: str,
-        user_payload: str,
+    def _store_result(
+        self, key: str, provider: str, content: str, tokens_in: int, tokens_out: int
     ) -> GatewayResult:
-        with _tracer.start_as_current_span("ai.complete_json") as span:
+        res = GatewayResult(
+            content=content,
+            provider=provider,
+            cached=False,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+        )
+        self._cache_set(key, res)
+        AI_TOKENS_TOTAL.labels(provider=provider, direction="in").inc(tokens_in)
+        AI_TOKENS_TOTAL.labels(provider=provider, direction="out").inc(tokens_out)
+        return res
+
+    async def _run_with_mode(
+        self,
+        span_name: str,
+        coro_fn: Any,
+    ) -> GatewayResult:
+        with _tracer.start_as_current_span(span_name) as span:
             span.set_attribute("ai.provider", self.config.provider)
             span.set_attribute("ai.mode", self.config.mode)
             if self.config.mode == "off":
                 AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="mode_off").inc()
                 raise AIGatewayError("AI Gateway desativado via LLM_MODE=off.")
-            result = await self._complete_json_inner(
-                system_prompt=system_prompt,
-                prompt_sha=prompt_sha,
-                user_payload=user_payload,
-            )
+            result: GatewayResult = await coro_fn()
             span.set_attribute("ai.cached", result.cached)
             if self.config.mode == "shadow":
                 return GatewayResult(
@@ -236,6 +245,16 @@ class AIGateway:
                     tokens_out=result.tokens_out,
                 )
             return result
+
+    async def complete_json(
+        self, *, system_prompt: str, prompt_sha: str, user_payload: str
+    ) -> GatewayResult:
+        return await self._run_with_mode(
+            "ai.complete_json",
+            lambda: self._complete_json_inner(
+                system_prompt=system_prompt, prompt_sha=prompt_sha, user_payload=user_payload
+            ),
+        )
 
     async def _complete_json_inner(
         self,
@@ -276,18 +295,9 @@ class AIGateway:
                 ensure_ascii=False,
             )
             tokens_in = max(1, len(system_prompt + safe_payload) // 4)
-            tokens_out = max(1, len(stub_json) // 4)
-            res = GatewayResult(
-                content=stub_json,
-                provider="stub",
-                cached=False,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
+            return self._store_result(
+                key, "stub", stub_json, tokens_in, max(1, len(stub_json) // 4)
             )
-            self._cache_set(key, res)
-            AI_TOKENS_TOTAL.labels(provider="stub", direction="in").inc(tokens_in)
-            AI_TOKENS_TOTAL.labels(provider="stub", direction="out").inc(tokens_out)
-            return res
 
         if self.config.provider == "ollama":
             url = f"{self.config.ollama_base_url}/api/chat"
@@ -342,19 +352,7 @@ class AIGateway:
                     tokens_out = int(usage.get("completion_tokens", 0))
 
                 self._record_success()
-                AI_TOKENS_TOTAL.labels(provider=self.config.provider, direction="in").inc(tokens_in)
-                AI_TOKENS_TOTAL.labels(provider=self.config.provider, direction="out").inc(
-                    tokens_out
-                )
-                result = GatewayResult(
-                    content=content,
-                    provider=self.config.provider,
-                    cached=False,
-                    tokens_in=tokens_in,
-                    tokens_out=tokens_out,
-                )
-                self._cache_set(key, result)
-                return result
+                return self._store_result(key, self.config.provider, content, tokens_in, tokens_out)
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 last_err = exc
                 self._record_failure()
@@ -374,6 +372,32 @@ class AIGateway:
         saida_sha256: str,
     ) -> GatewayResult:
         """Compara par de fotos sanitizadas via Ollama visão (ou stub determinístico)."""
+        return await self._run_with_mode(
+            "ai.compare_images_json",
+            lambda: self._compare_images_inner(
+                system_prompt=system_prompt,
+                prompt_sha=prompt_sha,
+                ambiente=ambiente,
+                observacao_usuario=observacao_usuario,
+                entrada_bytes=entrada_bytes,
+                saida_bytes=saida_bytes,
+                entrada_sha256=entrada_sha256,
+                saida_sha256=saida_sha256,
+            ),
+        )
+
+    async def _compare_images_inner(
+        self,
+        *,
+        system_prompt: str,
+        prompt_sha: str,
+        ambiente: str,
+        observacao_usuario: str,
+        entrada_bytes: bytes,
+        saida_bytes: bytes,
+        entrada_sha256: str,
+        saida_sha256: str,
+    ) -> GatewayResult:
         cache_input = f"vision|{self.config.vision_model}|{entrada_sha256}|{saida_sha256}"
         key = self._cache_key(prompt_sha, f"{cache_input}|{observacao_usuario[:200]}")
         cached_hit = self._cache_get(key)
@@ -403,19 +427,7 @@ class AIGateway:
                 },
                 ensure_ascii=False,
             )
-            tokens_in = 120
-            tokens_out = max(1, len(stub_json) // 4)
-            res = GatewayResult(
-                content=stub_json,
-                provider="stub",
-                cached=False,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-            )
-            self._cache_set(key, res)
-            AI_TOKENS_TOTAL.labels(provider="stub", direction="in").inc(tokens_in)
-            AI_TOKENS_TOTAL.labels(provider="stub", direction="out").inc(tokens_out)
-            return res
+            return self._store_result(key, "stub", stub_json, 120, max(1, len(stub_json) // 4))
 
         if self.config.provider != "ollama":
             raise AIGatewayError(
@@ -457,17 +469,7 @@ class AIGateway:
             tokens_in = int(data.get("prompt_eval_count", 0))
             tokens_out = int(data.get("eval_count", 0))
             self._record_success()
-            AI_TOKENS_TOTAL.labels(provider="ollama", direction="in").inc(tokens_in)
-            AI_TOKENS_TOTAL.labels(provider="ollama", direction="out").inc(tokens_out)
-            result = GatewayResult(
-                content=content,
-                provider="ollama",
-                cached=False,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-            )
-            self._cache_set(key, result)
-            return result
+            return self._store_result(key, "ollama", content, tokens_in, tokens_out)
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             self._record_failure()
             raise AIGatewayError("Falha ao consultar modelo de visão local (Ollama).") from exc
