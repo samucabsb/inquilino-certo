@@ -180,10 +180,15 @@ async def post_atraso(
 async def listar_simulacoes(
     request: Request,
     limit: int = Query(default=20, ge=1, le=50),
+    cursor: str | None = Query(default=None, max_length=128),
 ) -> SimulationListResponse:
     _, repo = _deps(request)
     user = get_optional_user(request)
-    records = repo.list_recent(limit=limit, user_id=user.id if user is not None else None)
+    records, next_cursor = repo.list_page(
+        limit=limit,
+        user_id=user.id if user is not None else None,
+        cursor=cursor,
+    )
     return SimulationListResponse(
         items=[
             SimulationSummaryDTO(
@@ -194,5 +199,6 @@ async def listar_simulacoes(
                 created_at_utc=rec.created_at_utc,
             )
             for rec in records
-        ]
+        ],
+        next_cursor=next_cursor,
     )

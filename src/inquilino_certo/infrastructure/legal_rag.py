@@ -48,16 +48,38 @@ class LegalRagIndex:
             )
 
     def search(self, query: str, *, top_k: int = 5) -> list[LegalArticle]:
-        tokens = [t for t in _TOKEN_RE.findall(query) if len(t) >= 3][:12]
+        raw_tokens = _TOKEN_RE.findall(query)
+        tokens = [t for t in raw_tokens if len(t) >= 3 or t.isdigit()][:12]
         if not tokens:
             return []
         safe_limit = max(1, min(top_k, 10))
-        fts_query = " OR ".join(f'"{t}"' for t in tokens)
-        rows = self._conn.execute(
-            "SELECT id FROM legal_fts WHERE legal_fts MATCH ? ORDER BY bm25(legal_fts) LIMIT ?",
-            (fts_query, safe_limit),
-        ).fetchall()
-        return [self._by_id[str(r["id"])] for r in rows if str(r["id"]) in self._by_id]
+
+        # Prioriza correspondência exata de número de artigo (ex.: "art 4", "art. 38")
+        art_match = re.search(r"\bart(?:igo)?\.?\s*(\d{1,4})\b", query, flags=re.I)
+        exact_hits: list[LegalArticle] = []
+        if art_match:
+            art_num = art_match.group(1)
+            exact_hits = [
+                a for a in self._by_id.values() if a.artigo.lower() == f"art. {art_num}".lower()
+            ]
+
+        fts_terms = [t for t in tokens if len(t) >= 3]
+        fts_hits: list[LegalArticle] = []
+        if fts_terms:
+            fts_query = " OR ".join(f'"{t}"' for t in fts_terms)
+            rows = self._conn.execute(
+                "SELECT id FROM legal_fts WHERE legal_fts MATCH ? ORDER BY bm25(legal_fts) LIMIT ?",
+                (fts_query, safe_limit),
+            ).fetchall()
+            fts_hits = [self._by_id[str(r["id"])] for r in rows if str(r["id"]) in self._by_id]
+
+        merged: dict[str, LegalArticle] = {}
+        for art in (*exact_hits, *fts_hits):
+            if art.id not in merged:
+                merged[art.id] = art
+            if len(merged) >= safe_limit:
+                break
+        return list(merged.values())
 
     def get_by_id(self, article_id: str) -> LegalArticle | None:
         return self._by_id.get(article_id)

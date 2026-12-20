@@ -14,13 +14,23 @@ class IndexProvider(Protocol):
 class SimulationRepository(Protocol):
     def ping(self) -> bool: ...
 
-    def get_by_idempotency_key(self, key: str) -> SimulationRecord | None: ...
+    def get_by_idempotency_key(
+        self, key: str, *, user_id: str | None = None
+    ) -> SimulationRecord | None: ...
 
     def save(self, record: SimulationRecord) -> SimulationRecord: ...
 
     def list_recent(
         self, *, limit: int = 20, user_id: str | None = None
     ) -> list[SimulationRecord]: ...
+
+    def list_page(
+        self,
+        *,
+        limit: int = 20,
+        user_id: str | None = None,
+        cursor: str | None = None,
+    ) -> tuple[list[SimulationRecord], str | None]: ...
 
     def delete_by_user(self, user_id: str) -> None: ...
 

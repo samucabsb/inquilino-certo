@@ -288,6 +288,23 @@
               "default": 20,
               "title": "Limit"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -883,6 +900,13 @@
             ],
             "title": "Resumo Ia"
           },
+          "citacoes_validadas_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Citacoes Validadas Ids"
+          },
           "provider_usado": {
             "type": "string",
             "title": "Provider Usado"
@@ -911,6 +935,7 @@
           "achados",
           "evidencias_legais",
           "resumo_ia",
+          "citacoes_validadas_ids",
           "provider_usado",
           "prompt_injection_detectado",
           "pii_mascarados",
@@ -1111,6 +1136,14 @@
             "type": "boolean",
             "title": "Prompt Injection Detectado"
           },
+          "texto_redigido": {
+            "type": "string",
+            "title": "Texto Redigido"
+          },
+          "texto_truncado": {
+            "type": "boolean",
+            "title": "Texto Truncado"
+          },
           "texto_redigido_preview": {
             "type": "string",
             "title": "Texto Redigido Preview"
@@ -1129,6 +1162,8 @@
           "clausulas_atencao",
           "pii_mascarados",
           "prompt_injection_detectado",
+          "texto_redigido",
+          "texto_truncado",
           "texto_redigido_preview"
         ],
         "title": "ExtractContractResponse"
@@ -1658,6 +1693,17 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
           }
         },
         "additionalProperties": false,

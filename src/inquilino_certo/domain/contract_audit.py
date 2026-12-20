@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from inquilino_certo.domain.models import IndexName, Verdict
 
@@ -89,11 +89,40 @@ def detect_prompt_injection(text: str) -> bool:
     return any(pattern.search(text) for pattern in _INJECTION_PATTERNS)
 
 
+_NEGATION_RE = re.compile(
+    r"\b(?:vedad[ao]|proibid[ao]|n[ãa]o\s+(?:ser[áa]|poder[áa]|se|haver[áa]|pode|deve)|"
+    r"dispensad[ao]|sem\s+exig[êe]ncia|inexig[íi]vel|exceto)\b",
+    re.I,
+)
+
+
+def _sentence_is_negated(text: str, term: str) -> bool:
+    """Retorna True se todas as ocorrências do termo estiverem em sentença com negação."""
+    sentences = re.split(r"[.;\n]+", text.lower())
+    matches = [s for s in sentences if term in s]
+    if not matches:
+        return True
+    return all(_NEGATION_RE.search(s) is not None for s in matches)
+
+
+def _has_affirmative_indexacao_proibida(text: str) -> bool:
+    return any(
+        not _sentence_is_negated(text, term)
+        for term in ("salário mínimo", "salario minimo", "dólar", "dolar")
+    )
+
+
+def _has_affirmative_dupla_garantia(text: str) -> bool:
+    return not _sentence_is_negated(text, "fiador") and (
+        not _sentence_is_negated(text, "caução") or not _sentence_is_negated(text, "caucao")
+    )
+
+
 def _parse_br_amount_cents(raw: str) -> int | None:
     normalized = raw.replace(".", "").replace(",", ".")
     try:
         value = Decimal(normalized)
-    except Exception:  # noqa: BLE001
+    except InvalidOperation:
         return None
     if not value.is_finite() or value <= 0:
         return None
@@ -131,10 +160,9 @@ def extract_fields_deterministic(text: str) -> ExtractedContractFields:
     data_fim = dates_found[1] if len(dates_found) >= 2 else None
 
     atencao: list[str] = []
-    low = redacted.lower()
-    if "salário mínimo" in low or "salario minimo" in low or "dólar" in low or "dolar" in low:
+    if _has_affirmative_indexacao_proibida(redacted):
         atencao.append("Possível vinculação de aluguel a moeda estrangeira ou salário mínimo.")
-    if "fiador" in low and ("caução" in low or "caucao" in low):
+    if _has_affirmative_dupla_garantia(redacted):
         atencao.append("Menção simultânea a fiador e caução (vedada dupla garantia, art. 37).")
     if injection:
         atencao.append(
@@ -165,7 +193,6 @@ def audit_contract_deterministic(
     """Aplica checagens determinísticas neutras baseadas na Lei 8.245/91."""
     achados: list[AuditFinding] = []
     queries: list[str] = []
-    low = clausulas_texto.lower()
 
     if aluguel_cents is None or prazo_meses is None:
         achados.append(
@@ -222,7 +249,7 @@ def audit_contract_deterministic(
             )
         )
 
-    if "salário mínimo" in low or "salario minimo" in low or "dólar" in low or "dolar" in low:
+    if _has_affirmative_indexacao_proibida(clausulas_texto):
         queries.append("moeda estrangeira salario minimo")
         achados.append(
             AuditFinding(
@@ -236,7 +263,7 @@ def audit_contract_deterministic(
             )
         )
 
-    if "fiador" in low and ("caução" in low or "caucao" in low):
+    if _has_affirmative_dupla_garantia(clausulas_texto):
         queries.append("garantia locaticia mais de uma modalidade")
         achados.append(
             AuditFinding(

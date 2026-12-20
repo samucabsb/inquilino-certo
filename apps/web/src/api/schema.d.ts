@@ -367,6 +367,8 @@ export interface components {
             evidencias_legais: components["schemas"]["LegalArticleDTO"][];
             /** Resumo Ia */
             resumo_ia: string | null;
+            /** Citacoes Validadas Ids */
+            citacoes_validadas_ids: string[];
             /** Provider Usado */
             provider_usado: string;
             /** Prompt Injection Detectado */
@@ -428,6 +430,10 @@ export interface components {
             pii_mascarados: number;
             /** Prompt Injection Detectado */
             prompt_injection_detectado: boolean;
+            /** Texto Redigido */
+            texto_redigido: string;
+            /** Texto Truncado */
+            texto_truncado: boolean;
             /** Texto Redigido Preview */
             texto_redigido_preview: string;
         };
@@ -625,6 +631,8 @@ export interface components {
         SimulationListResponse: {
             /** Items */
             items: components["schemas"]["SimulationSummaryDTO"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /** SimulationSummaryDTO */
         SimulationSummaryDTO: {
@@ -902,6 +910,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;

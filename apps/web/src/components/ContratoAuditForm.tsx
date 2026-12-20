@@ -47,7 +47,7 @@ export function ContratoAuditForm({ onSuccess }: ContratoAuditFormProps) {
       setIndice(ext.indice ?? "");
       setMultaBase(ext.multa_base_alugueis ?? "");
       setPrazoMeses(ext.prazo_meses !== null ? String(ext.prazo_meses) : "");
-      setClausulasTexto(ext.texto_redigido_preview);
+      setClausulasTexto(ext.texto_redigido);
       setConfirmado(false);
       setStage("confirm");
       setStatus("idle");
@@ -146,6 +146,12 @@ export function ContratoAuditForm({ onSuccess }: ContratoAuditFormProps) {
               Revise e corrija os campos abaixo antes de gerar o parecer. PII mascarados:{" "}
               <strong>{extracted.pii_mascarados}</strong>.
             </span>
+            {extracted.texto_truncado && (
+              <span>
+                Aviso: o contrato excedeu 20.000 caracteres e foi limitado explicitamente a esse
+                teto antes da auditoria.
+              </span>
+            )}
             {extracted.prompt_injection_detectado && (
               <span>
                 Aviso de segurança: padrão de instrução injetada foi detectado e isolado como dado.

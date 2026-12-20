@@ -1,19 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, compararVistoriaApi, type VistoriaResponse } from "../api/client";
 import { VerdictCard } from "./VerdictCard";
+import { VistoriaPairCard, type PairDraft } from "./VistoriaPairCard";
 
 interface VistoriaFormProps {
   onSuccess: () => void;
-}
-
-interface PairDraft {
-  id: string;
-  ambiente: string;
-  observacao: string;
-  entrada: File | null;
-  saida: File | null;
-  entradaPreview: string | null;
-  saidaPreview: string | null;
 }
 
 const MAX_PAIRS = 5;
@@ -79,8 +70,7 @@ export function VistoriaForm({ onSuccess }: VistoriaFormProps) {
   }
 
   async function executar() {
-    const incomplete = pairs.some((p) => !p.entrada || !p.saida);
-    if (incomplete) {
+    if (pairs.some((p) => !p.entrada || !p.saida)) {
       setStatus("error");
       setErrorMsg("Selecione as fotos de entrada e saída em todos os ambientes.");
       return;
@@ -150,69 +140,15 @@ export function VistoriaForm({ onSuccess }: VistoriaFormProps) {
 
       <form onSubmit={handleSubmit} className="vistoria-pairs no-print" noValidate>
         {pairs.map((p, idx) => (
-          <fieldset key={p.id} className="pair-card">
-            <legend className="pair-legend">Par {idx + 1}</legend>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor={`vis-amb-${p.id}`}>Ambiente</label>
-                <input
-                  id={`vis-amb-${p.id}`}
-                  value={p.ambiente}
-                  onChange={(e) => updateField(p.id, "ambiente", e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor={`vis-obs-${p.id}`}>Observação (opcional)</label>
-                <input
-                  id={`vis-obs-${p.id}`}
-                  placeholder="Ex.: risco próximo ao rodapé"
-                  value={p.observacao}
-                  onChange={(e) => updateField(p.id, "observacao", e.target.value)}
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor={`vis-in-${p.id}`}>Foto de entrada</label>
-                <input
-                  id={`vis-in-${p.id}`}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => updateFile(p.id, "entrada", e.target.files?.[0] ?? null)}
-                />
-                {p.entradaPreview && (
-                  <img
-                    src={p.entradaPreview}
-                    alt={`Prévia de entrada — ${p.ambiente}`}
-                    className="pair-preview"
-                  />
-                )}
-              </div>
-
-              <div className="field">
-                <label htmlFor={`vis-out-${p.id}`}>Foto de saída</label>
-                <input
-                  id={`vis-out-${p.id}`}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => updateFile(p.id, "saida", e.target.files?.[0] ?? null)}
-                />
-                {p.saidaPreview && (
-                  <img
-                    src={p.saidaPreview}
-                    alt={`Prévia de saída — ${p.ambiente}`}
-                    className="pair-preview"
-                  />
-                )}
-              </div>
-            </div>
-            {pairs.length > 1 && (
-              <div className="actions-row">
-                <button type="button" className="btn-secondary" onClick={() => removePair(p.id)}>
-                  Remover par
-                </button>
-              </div>
-            )}
-          </fieldset>
+          <VistoriaPairCard
+            key={p.id}
+            index={idx}
+            pair={p}
+            canRemove={pairs.length > 1}
+            onUpdateField={updateField}
+            onUpdateFile={updateFile}
+            onRemove={removePair}
+          />
         ))}
 
         <div className="actions-row">

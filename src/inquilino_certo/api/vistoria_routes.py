@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import uuid
-from datetime import UTC, datetime
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -14,14 +11,11 @@ from pydantic import BaseModel, ConfigDict
 from starlette.datastructures import UploadFile
 
 from inquilino_certo.api.auth_routes import get_optional_user
+from inquilino_certo.application.audit_use_cases import salvar_resumo_vistoria
 from inquilino_certo.application.ports import SimulationRepository
-from inquilino_certo.domain.models import SimulationKind, SimulationRecord, Verdict
-from inquilino_certo.domain.vistoria import (
-    VistoriaItemResult,
-    aggregate_vistoria_verdict,
-    render_vistoria_markdown,
-)
-from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayError, load_prompt
+from inquilino_certo.domain.models import Verdict
+from inquilino_certo.domain.vistoria import VistoriaItemResult
+from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayError
 from inquilino_certo.infrastructure.image_sanitizer import (
     MAX_IMAGE_BYTES,
     InvalidImageError,
@@ -35,7 +29,7 @@ from inquilino_certo.infrastructure.metrics import (
 router = APIRouter(prefix="/api/v1/vistoria", tags=["vistoria"])
 
 MAX_VISTORIA_PAIRS = 5
-_PROMPT_VISTORIA_PATH = Path("prompts/vistoria_comparar.md")
+_MAX_MULTIPART_BYTES = 25 * 1024 * 1024  # 25 MB (5 pares × 4 MB + overhead multipart)
 
 
 class _StrictVistoriaModel(BaseModel):
@@ -74,6 +68,25 @@ def _parse_verdict(raw: str) -> Verdict:
 
 @router.post("/comparar", response_model=VistoriaResponse)
 async def comparar_vistoria(request: Request) -> Response:
+    content_length_raw = request.headers.get("content-length")
+    if content_length_raw is not None:
+        try:
+            content_length = int(content_length_raw)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Content-Length inválido.") from exc
+        if content_length > _MAX_MULTIPART_BYTES:
+            return JSONResponse(
+                status_code=413,
+                media_type="application/problem+json",
+                content={
+                    "type": "urn:inquilino-certo:payload-too-large",
+                    "title": "Requisição muito grande",
+                    "status": 413,
+                    "detail": "Envio excede o limite total de 25 MB para vistoria.",
+                    "instance": "/api/v1/vistoria/comparar",
+                },
+            )
+
     sem: asyncio.BoundedSemaphore = request.app.state.vistoria_semaphore
 
     # Anti-OOM pré-body: adquire vaga ANTES de ler bytes do multipart.
@@ -111,7 +124,7 @@ async def comparar_vistoria(request: Request) -> Response:
             )
 
         gateway: AIGateway = request.app.state.ai_gateway
-        sys_prompt, prompt_sha = load_prompt(_PROMPT_VISTORIA_PATH)
+        sys_prompt, prompt_sha = request.app.state.prompts["vistoria_comparar"]
         results: list[VistoriaItemResult] = []
         notes: list[str] = [
             "Fotos processadas apenas em memória após remoção de metadados EXIF/GPS/XMP."
@@ -193,31 +206,13 @@ async def comparar_vistoria(request: Request) -> Response:
                 )
             )
 
-        overall = aggregate_vistoria_verdict(results)
-        now_utc = datetime.now(UTC).isoformat()
-        relatorio_md = render_vistoria_markdown(
-            generated_at_utc=now_utc,
-            overall_verdict=overall,
-            items=results,
-            provider_usado=provider_usado,
-        )
-
-        sim_id = str(uuid.uuid4())
         user = get_optional_user(request)
         repo: SimulationRepository = request.app.state.simulation_repo
-        # Zero bytes de imagem gravados no SQLite — apenas resumo e veredito.
-        repo.save(
-            SimulationRecord(
-                id=sim_id,
-                kind=SimulationKind.VISTORIA,
-                veredito=overall,
-                summary=f"Vistoria ({len(results)} par(es)): {overall.value}",
-                payload_json=json.dumps({"pares": len(results)}, ensure_ascii=False),
-                result_json=json.dumps({"veredito": overall.value}, ensure_ascii=False),
-                created_at_utc=now_utc,
-                idempotency_key=None,
-                user_id=user.id if user is not None else None,
-            )
+        sim_id, overall, now_utc, relatorio_md = salvar_resumo_vistoria(
+            repo=repo,
+            results=results,
+            provider_usado=provider_usado,
+            user_id=user.id if user is not None else None,
         )
 
         dto = VistoriaResponse(

@@ -104,13 +104,16 @@ def _strip_png(data: bytes) -> tuple[bytes, int]:
 
 
 def _strip_webp(data: bytes) -> tuple[bytes, int]:
-    """Remove chunks EXIF e XMP de containers RIFF/WEBP."""
+    """Remove chunks EXIF e XMP de containers RIFF/WEBP e limpa flags VP8X."""
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise InvalidImageError("WebP inválido.")
 
     body = bytearray()
     pos = 12
     removed = 0
+    stripped_exif = False
+    stripped_xmp = False
+    vp8x_offset: int | None = None
     length = len(data)
 
     while pos + 8 <= length:
@@ -123,9 +126,23 @@ def _strip_webp(data: bytes) -> tuple[bytes, int]:
 
         if chunk_id in _WEBP_STRIP_CHUNKS:
             removed += total_len
+            if chunk_id == b"EXIF":
+                stripped_exif = True
+            elif chunk_id == b"XMP ":
+                stripped_xmp = True
         else:
+            if chunk_id == b"VP8X" and chunk_size >= 1:
+                vp8x_offset = len(body) + 8
             body.extend(data[pos : pos + total_len])
         pos += total_len
+
+    if vp8x_offset is not None and (stripped_exif or stripped_xmp):
+        flags = body[vp8x_offset]
+        if stripped_exif:
+            flags &= ~0x08  # clear EXIF bit
+        if stripped_xmp:
+            flags &= ~0x04  # clear XMP bit
+        body[vp8x_offset] = flags
 
     riff_size = struct.pack("<I", 4 + len(body))
     return b"RIFF" + riff_size + b"WEBP" + bytes(body), removed
