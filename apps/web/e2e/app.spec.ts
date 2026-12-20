@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("jornada completa + erro acionável + WCAG 2.2 AA (claro e escuro)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Inquilino Certo" })).toBeVisible();
 
@@ -24,9 +25,14 @@ test("jornada completa + erro acionável + WCAG 2.2 AA (claro e escuro)", async 
   await page.getByRole("button", { name: /conferir reajuste/i }).click();
   await expect(page.getByRole("region", { name: /resultado: confere/i })).toBeVisible();
 
-  // Alterna para tema escuro e roda axe-core novamente
-  await page.getByRole("button", { name: /ativar tema escuro/i }).click();
+  // Alterna para tema escuro (rola até o topo no mobile) e aguarda animações encerrarem
+  const themeBtn = page.getByRole("button", { name: /ativar tema escuro/i });
+  await themeBtn.scrollIntoViewIfNeeded();
+  await themeBtn.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.evaluate(async () => {
+    await Promise.allSettled(document.getAnimations().map((a) => a.finished));
+  });
   const a11yDark = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
     .analyze();
