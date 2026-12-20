@@ -12,7 +12,7 @@ _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS simulations (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (
-        kind IN ('reajuste', 'multa_rescisao', 'atraso', 'auditoria_contrato')
+        kind IN ('reajuste', 'multa_rescisao', 'atraso', 'auditoria_contrato', 'vistoria')
     ),
     veredito TEXT NOT NULL CHECK (veredito IN ('Confere', 'Diverge', 'Dados insuficientes')),
     summary TEXT NOT NULL CHECK (length(summary) > 0),
@@ -49,6 +49,30 @@ class SqliteSimulationRepository:
             }
             if "user_id" not in cols:
                 self._conn.execute("ALTER TABLE simulations ADD COLUMN user_id TEXT;")
+            # Garante CHECK atualizado caso banco venha de Fase 2 sem 'vistoria'
+            table_sql_row = self._conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='simulations'"
+            ).fetchone()
+            if table_sql_row is not None and "'vistoria'" not in str(table_sql_row["sql"]):
+                self._conn.executescript(
+                    "CREATE TABLE simulations_new ("
+                    "id TEXT PRIMARY KEY, "
+                    "kind TEXT NOT NULL CHECK (kind IN "
+                    "('reajuste','multa_rescisao','atraso','auditoria_contrato','vistoria')), "
+                    "veredito TEXT NOT NULL CHECK (veredito IN "
+                    "('Confere','Diverge','Dados insuficientes')), "
+                    "summary TEXT NOT NULL CHECK (length(summary) > 0), "
+                    "payload_json TEXT NOT NULL, "
+                    "result_json TEXT NOT NULL, "
+                    "created_at_utc TEXT NOT NULL, "
+                    "idempotency_key TEXT UNIQUE, "
+                    "user_id TEXT);"
+                    "INSERT INTO simulations_new SELECT * FROM simulations;"
+                    "DROP TABLE simulations;"
+                    "ALTER TABLE simulations_new RENAME TO simulations;"
+                    "CREATE INDEX IF NOT EXISTS idx_simulations_created_at "
+                    "ON simulations (created_at_utc DESC);"
+                )
 
     def ping(self) -> bool:
         try:

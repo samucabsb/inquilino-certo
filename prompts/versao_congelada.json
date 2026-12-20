@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "3.0.0",
   "default_local_provider": "ollama",
   "default_local_model": "llama3.2:3b",
   "default_cloud_provider": "groq",
@@ -19,6 +19,12 @@
       "file": "prompts/auditar_contrato.md",
       "version": "1.0",
       "sha256": "b743af37268420076dc6181483cf678be4f589542a7b9fa0acedec3595fb568d"
+    },
+    "vistoria_comparar": {
+      "file": "prompts/vistoria_comparar.md",
+      "version": "1.0",
+      "sha256": "68760ca2d69423b2c5e463dd2d71dc6da44a268ac52c36ff626680ac323825c2"
     }
-  }
+  },
+  "default_vision_model": "qwen2.5vl:3b"
 }

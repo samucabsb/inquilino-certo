@@ -14,6 +14,7 @@ export type AuditContractRequest = components["schemas"]["AuditContractRequest"]
 export type AuditContractResponse = components["schemas"]["AuditContractResponse"];
 export type AuthUserResponse = components["schemas"]["AuthUserResponse"];
 export type AuthCredentialsRequest = components["schemas"]["AuthCredentialsRequest"];
+export type VistoriaResponse = components["schemas"]["VistoriaResponse"];
 
 export interface ProblemDetails {
   type?: string;
@@ -176,4 +177,23 @@ export async function logoutApi(): Promise<void> {
 
 export function fetchMeApi(): Promise<AuthUserResponse> {
   return requestJson<AuthUserResponse>("/api/v1/auth/me");
+}
+
+export async function compararVistoriaApi(form: FormData): Promise<VistoriaResponse> {
+  const response = await fetch("/api/v1/vistoria/comparar", {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  if (!response.ok) {
+    let detail = "Não foi possível processar a vistoria.";
+    try {
+      const problem = (await response.json()) as ProblemDetails;
+      if (problem.detail) detail = problem.detail;
+    } catch {
+      // mantém mensagem padrão
+    }
+    throw new ApiError(detail, response.status);
+  }
+  return (await response.json()) as VistoriaResponse;
 }

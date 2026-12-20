@@ -24,6 +24,7 @@ class SimulationKind(StrEnum):
     MULTA_RESCISAO = "multa_rescisao"
     ATRASO = "atraso"
     AUDITORIA_CONTRATO = "auditoria_contrato"
+    VISTORIA = "vistoria"
 
 
 @dataclass(frozen=True, slots=True)

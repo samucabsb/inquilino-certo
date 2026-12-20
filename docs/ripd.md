@@ -1,7 +1,7 @@
 # RIPD — Relatório de Impacto à Proteção de Dados (Enxuto — T3)
 
 - **Produto:** Inquilino Certo
-- **Versão / Fase:** Fase 2 (`T3`) — Atualizado em 2026-12-20
+- **Versão / Fase:** Fase 3 (`T3` + Condicional Multimodal) — Atualizado em 2026-12-20
 - **Controlador:** Projeto solo de treino (`samucabsb`), sem finalidade comercial ativa.
 
 ## 1. Dados tratados e finalidade
@@ -10,7 +10,8 @@
 | E-mail e hash `Argon2id` da senha | Autenticação e isolamento de histórico por usuário | Enquanto a conta existir |
 | Hash `SHA-256` de token de sessão | Validação de sessão via cookie `HttpOnly` | Até logout ou expiração (24h) |
 | Texto/PDF enviado para auditoria | Extração estruturada temporária em memória | **Não persistido** em disco nem banco |
-| Resumo da auditoria (campos confirmados + veredito) | Histórico privado do usuário autenticado | Até exclusão pelo usuário |
+| Fotos de vistoria (entrada/saída) | Comparação visual temporária em memória após strip EXIF/GPS | **Não persistidas** em disco nem banco |
+| Resumo da auditoria/vistoria (veredito + hashes SHA-256) | Histórico privado do usuário autenticado | Até exclusão pelo usuário |
 
 ## 2. Medidas técnicas de proteção (LGPD — art. 46)
 - **Minimização:** arquivo PDF bruto e texto integral do contrato não são gravados no SQLite nem em logs.

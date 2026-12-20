@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
@@ -22,6 +23,7 @@ from inquilino_certo.api.auth_routes import router as auth_router
 from inquilino_certo.api.logging_config import configure_logging
 from inquilino_certo.api.routes import router as api_router
 from inquilino_certo.api.schemas import HealthResponse, StatusResponse
+from inquilino_certo.api.vistoria_routes import router as vistoria_router
 from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayConfig
 from inquilino_certo.infrastructure.auth_repo import AuthRepository
 from inquilino_certo.infrastructure.index_loader import StaticIndexProvider, load_index_snapshot
@@ -95,6 +97,7 @@ def create_app(
         auth_repo = AuthRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
         gw_cfg = ai_gateway_config or AIGatewayConfig.from_env(env=app_env)
         ai_gateway = AIGateway(gw_cfg)
+        max_vistoria = max(1, int(os.getenv("VISTORIA_MAX_CONCURRENT", "2")))
 
         instance.state.app_env = app_env
         instance.state.index_provider = StaticIndexProvider(snapshot)
@@ -102,6 +105,7 @@ def create_app(
         instance.state.simulation_repo = repo
         instance.state.auth_repo = auth_repo
         instance.state.ai_gateway = ai_gateway
+        instance.state.vistoria_semaphore = asyncio.BoundedSemaphore(max_vistoria)
         instance.state.snapshot_version = snapshot.version
         logger.info(
             "app_started",
@@ -255,6 +259,7 @@ def create_app(
     instance.include_router(api_router)
     instance.include_router(auth_router)
     instance.include_router(audit_router)
+    instance.include_router(vistoria_router)
 
     if resolved_static.is_dir():
         instance.mount("/", StaticFiles(directory=str(resolved_static), html=True), name="web")

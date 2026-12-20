@@ -6,14 +6,16 @@ import { ContratoAuditForm } from "./components/ContratoAuditForm";
 import { HistoricoPanel } from "./components/HistoricoPanel";
 import { MultaRescisaoForm } from "./components/MultaRescisaoForm";
 import { ReajusteForm } from "./components/ReajusteForm";
+import { VistoriaForm } from "./components/VistoriaForm";
 
-type TabId = "reajuste" | "multa" | "atraso" | "contrato" | "historico";
+type TabId = "reajuste" | "multa" | "atraso" | "contrato" | "vistoria" | "historico";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "reajuste", label: "Reajuste" },
   { id: "multa", label: "Multa de rescisão" },
   { id: "atraso", label: "Atraso" },
   { id: "contrato", label: "Auditar contrato" },
+  { id: "vistoria", label: "Vistoria" },
   { id: "historico", label: "Histórico" },
 ];
 
@@ -37,7 +39,7 @@ export function App() {
       <header className="site-header">
         <div className="brand-row">
           <h1 className="brand-title">Inquilino Certo</h1>
-          <span className="tier-pill">Fase 2 (T3) • Motor + RAG legal</span>
+          <span className="tier-pill">Fase 3 (T3) • Motor + RAG + Vistoria</span>
         </div>
         <p className="brand-subtitle">
           Confira reajuste anual, multa proporcional de rescisão e atraso com memória de
@@ -103,6 +105,14 @@ export function App() {
           hidden={activeTab !== "contrato"}
         >
           <ContratoAuditForm onSuccess={bumpHistory} />
+        </div>
+        <div
+          id="panel-vistoria"
+          role="tabpanel"
+          aria-labelledby="tab-vistoria"
+          hidden={activeTab !== "vistoria"}
+        >
+          <VistoriaForm onSuccess={bumpHistory} />
         </div>
         <div
           id="panel-historico"

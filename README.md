@@ -4,8 +4,8 @@ Ferramenta web em português (BR) para conferir **reajuste anual de aluguel**, *
 
 > **Aviso legal:** o **Inquilino Certo** oferece apoio informativo com base em parâmetros públicos e na Lei do Inquilinato (Lei nº 8.245/1991) e no Código Civil. **Não promete causa ganha, não emite parecer jurídico definitivo e não substitui advogado.**
 
-- **Status atual:** Fase 2 (`T3` — motor determinístico + RAG oficial FTS5 SHA-256 + AI Gateway *fail-closed* `Ollama`/`Groq`/`Stub` + Auth `Argon2id` + OTel/`/metrics`).
-- **Roadmap:** Fase 3 (`T3` + condicional Multimodal — fotos de vistoria entrada/saída, EXIF stripper em bytes e relatório objetivo de contestação).
+- **Status atual:** Fase 3 (`T3` + Condicional Multimodal — motor determinístico + RAG oficial FTS5 SHA-256 + AI Gateway *fail-closed* `Ollama`/`Groq`/`Stub` + Auth `Argon2id` + Vistoria entrada/saída com EXIF stripper em bytes e `BoundedSemaphore` pré-body + OTel/`/metrics`).
+- **Modelos Ollama locais recomendados (15,9 GB RAM, CPU integrada, ~14,7 GB livres):** texto `llama3.2:3b` (~2 GB); visão `qwen2.5vl:3b` (~3,2 GB, melhor precisão) ou `moondream` (~1,7 GB, ultraleve).
 
 ## Arquitetura (Fase 1 em runtime)
 

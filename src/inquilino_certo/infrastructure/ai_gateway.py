@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
 import os
@@ -43,6 +44,8 @@ class AIGatewayConfig:
     max_output_tokens: int
     daily_global_quota: int
     kill_switch: bool
+    vision_model: str = "qwen2.5vl:3b"
+    vision_timeout_seconds: float = 30.0
 
     @classmethod
     def from_env(cls, *, env: str) -> AIGatewayConfig:
@@ -62,6 +65,8 @@ class AIGatewayConfig:
             max_output_tokens=int(os.getenv("LLM_MAX_OUTPUT_TOKENS", "700")),
             daily_global_quota=int(os.getenv("RATE_LIMIT_AI_GLOBAL_PER_DAY", "500")),
             kill_switch=os.getenv("LLM_KILL_SWITCH", "false").lower() == "true",
+            vision_model=os.getenv("LLM_VISION_MODEL", "qwen2.5vl:3b").strip(),
+            vision_timeout_seconds=float(os.getenv("LLM_VISION_TIMEOUT_SECONDS", "30.0")),
         )
 
 
@@ -244,6 +249,117 @@ class AIGateway:
                 self._consecutive_failures += 1
 
         raise AIGatewayError(f"Falha ao consultar provedor {self.config.provider}.") from last_err
+
+    async def compare_images_json(
+        self,
+        *,
+        system_prompt: str,
+        prompt_sha: str,
+        ambiente: str,
+        observacao_usuario: str,
+        entrada_bytes: bytes,
+        saida_bytes: bytes,
+        entrada_sha256: str,
+        saida_sha256: str,
+    ) -> GatewayResult:
+        """Compara par de fotos sanitizadas via Ollama visão (ou stub determinístico)."""
+        cache_input = f"vision|{self.config.vision_model}|{entrada_sha256}|{saida_sha256}"
+        key = self._cache_key(prompt_sha, f"{cache_input}|{observacao_usuario[:200]}")
+        if key in self._cache:
+            AI_CACHE_HITS_TOTAL.inc()
+            hit = self._cache[key]
+            return GatewayResult(
+                content=hit.content,
+                provider=hit.provider,
+                cached=True,
+                tokens_in=0,
+                tokens_out=0,
+            )
+
+        self._check_quota_and_circuit()
+        self._quota_used += 1
+
+        if self.config.provider == "stub":
+            stub_json = json.dumps(
+                {
+                    "veredito": "Dados insuficientes",
+                    "classificacao": "inconclusivo",
+                    "descricao": (
+                        f"Comparação em modo stub para '{ambiente}'. "
+                        "Configure Ollama com modelo de visão (ex.: qwen2.5vl:3b) para "
+                        "avaliação visual automática; revise manualmente as evidências."
+                    ),
+                },
+                ensure_ascii=False,
+            )
+            tokens_in = 120
+            tokens_out = max(1, len(stub_json) // 4)
+            res = GatewayResult(
+                content=stub_json,
+                provider="stub",
+                cached=False,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+            )
+            self._cache[key] = res
+            AI_TOKENS_TOTAL.labels(provider="stub", direction="in").inc(tokens_in)
+            AI_TOKENS_TOTAL.labels(provider="stub", direction="out").inc(tokens_out)
+            return res
+
+        if self.config.provider != "ollama":
+            raise AIGatewayError(
+                "Comparação visual suporta apenas provedor local 'ollama' (privacidade) ou 'stub'."
+            )
+
+        url = f"{self.config.ollama_base_url}/api/chat"
+        user_msg = (
+            f"Ambiente: {ambiente}\n"
+            f"<observacao_usuario>{observacao_usuario[:500]}</observacao_usuario>\n"
+            "Compare a imagem 1 (entrada) com a imagem 2 (saída)."
+        )
+        body: dict[str, Any] = {
+            "model": self.config.vision_model,
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0, "num_predict": 450},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": user_msg,
+                    "images": [
+                        base64.b64encode(entrada_bytes).decode("ascii"),
+                        base64.b64encode(saida_bytes).decode("ascii"),
+                    ],
+                },
+            ],
+        }
+        try:
+            resp = await self._client.post(
+                url,
+                json=body,
+                timeout=self.config.vision_timeout_seconds,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            content = str(data.get("message", {}).get("content", "{}"))
+            tokens_in = int(data.get("prompt_eval_count", 0))
+            tokens_out = int(data.get("eval_count", 0))
+            self._consecutive_failures = 0
+            AI_TOKENS_TOTAL.labels(provider="ollama", direction="in").inc(tokens_in)
+            AI_TOKENS_TOTAL.labels(provider="ollama", direction="out").inc(tokens_out)
+            result = GatewayResult(
+                content=content,
+                provider="ollama",
+                cached=False,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+            )
+            self._cache[key] = result
+            return result
+        except (httpx.HTTPError, KeyError, ValueError) as exc:
+            self._consecutive_failures += 1
+            raise AIGatewayError("Falha ao consultar modelo de visão local (Ollama).") from exc
 
     async def aclose(self) -> None:
         await self._client.aclose()

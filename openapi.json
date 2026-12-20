@@ -579,6 +579,27 @@
           }
         }
       }
+    },
+    "/api/v1/vistoria/comparar": {
+      "post": {
+        "tags": [
+          "vistoria"
+        ],
+        "summary": "Comparar Vistoria",
+        "operationId": "comparar_vistoria_api_v1_vistoria_comparar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistoriaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1624,7 +1645,8 @@
           "reajuste",
           "multa_rescisao",
           "atraso",
-          "auditoria_contrato"
+          "auditoria_contrato",
+          "vistoria"
         ],
         "title": "SimulationKind"
       },
@@ -1754,6 +1776,113 @@
           "Dados insuficientes"
         ],
         "title": "Verdict"
+      },
+      "VistoriaItemDTO": {
+        "properties": {
+          "ambiente": {
+            "type": "string",
+            "title": "Ambiente"
+          },
+          "veredito": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "classificacao": {
+            "type": "string",
+            "title": "Classificacao"
+          },
+          "descricao": {
+            "type": "string",
+            "title": "Descricao"
+          },
+          "observacao_usuario": {
+            "type": "string",
+            "title": "Observacao Usuario"
+          },
+          "entrada_sha256": {
+            "type": "string",
+            "title": "Entrada Sha256"
+          },
+          "saida_sha256": {
+            "type": "string",
+            "title": "Saida Sha256"
+          },
+          "metadata_bytes_removed": {
+            "type": "integer",
+            "title": "Metadata Bytes Removed"
+          },
+          "short_circuit": {
+            "type": "boolean",
+            "title": "Short Circuit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ambiente",
+          "veredito",
+          "classificacao",
+          "descricao",
+          "observacao_usuario",
+          "entrada_sha256",
+          "saida_sha256",
+          "metadata_bytes_removed",
+          "short_circuit"
+        ],
+        "title": "VistoriaItemDTO"
+      },
+      "VistoriaResponse": {
+        "properties": {
+          "simulacao_id": {
+            "type": "string",
+            "title": "Simulacao Id"
+          },
+          "veredito": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "generated_at_utc": {
+            "type": "string",
+            "title": "Generated At Utc"
+          },
+          "provider_usado": {
+            "type": "string",
+            "title": "Provider Usado"
+          },
+          "referencia_legal": {
+            "type": "string",
+            "title": "Referencia Legal"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/VistoriaItemDTO"
+            },
+            "type": "array",
+            "title": "Itens"
+          },
+          "relatorio_markdown": {
+            "type": "string",
+            "title": "Relatorio Markdown"
+          },
+          "observacoes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Observacoes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "simulacao_id",
+          "veredito",
+          "generated_at_utc",
+          "provider_usado",
+          "referencia_legal",
+          "itens",
+          "relatorio_markdown",
+          "observacoes"
+        ],
+        "title": "VistoriaResponse"
       }
     }
   }

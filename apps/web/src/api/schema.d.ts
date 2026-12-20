@@ -260,6 +260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vistoria/comparar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comparar Vistoria */
+        post: operations["comparar_vistoria_api_v1_vistoria_comparar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -603,7 +620,7 @@ export interface components {
          * SimulationKind
          * @enum {string}
          */
-        SimulationKind: "reajuste" | "multa_rescisao" | "atraso" | "auditoria_contrato";
+        SimulationKind: "reajuste" | "multa_rescisao" | "atraso" | "auditoria_contrato" | "vistoria";
         /** SimulationListResponse */
         SimulationListResponse: {
             /** Items */
@@ -649,6 +666,44 @@ export interface components {
          * @enum {string}
          */
         Verdict: "Confere" | "Diverge" | "Dados insuficientes";
+        /** VistoriaItemDTO */
+        VistoriaItemDTO: {
+            /** Ambiente */
+            ambiente: string;
+            veredito: components["schemas"]["Verdict"];
+            /** Classificacao */
+            classificacao: string;
+            /** Descricao */
+            descricao: string;
+            /** Observacao Usuario */
+            observacao_usuario: string;
+            /** Entrada Sha256 */
+            entrada_sha256: string;
+            /** Saida Sha256 */
+            saida_sha256: string;
+            /** Metadata Bytes Removed */
+            metadata_bytes_removed: number;
+            /** Short Circuit */
+            short_circuit: boolean;
+        };
+        /** VistoriaResponse */
+        VistoriaResponse: {
+            /** Simulacao Id */
+            simulacao_id: string;
+            veredito: components["schemas"]["Verdict"];
+            /** Generated At Utc */
+            generated_at_utc: string;
+            /** Provider Usado */
+            provider_usado: string;
+            /** Referencia Legal */
+            referencia_legal: string;
+            /** Itens */
+            itens: components["schemas"]["VistoriaItemDTO"][];
+            /** Relatorio Markdown */
+            relatorio_markdown: string;
+            /** Observacoes */
+            observacoes: string[];
+        };
     };
     responses: never;
     parameters: never;
@@ -1090,6 +1145,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comparar_vistoria_api_v1_vistoria_comparar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistoriaResponse"];
                 };
             };
         };

@@ -31,6 +31,15 @@ AI_GUARDRAIL_BLOCKS_TOTAL = Counter(
     "Bloqueios de guardrails (prompt injection / fail-closed / cota)",
     ["reason"],
 )
+VISTORIA_IMAGES_SANITIZED_TOTAL = Counter(
+    "inquilino_vistoria_images_sanitized_total",
+    "Total de imagens sanitizadas (EXIF/GPS removidos em bytes)",
+    ["mime_type"],
+)
+VISTORIA_SEMAPHORE_REJECTED_TOTAL = Counter(
+    "inquilino_vistoria_semaphore_rejected_total",
+    "Requisições de vistoria rejeitadas por saturação (503 pré-body)",
+)
 
 _OTEL_CONFIGURED = False
 
