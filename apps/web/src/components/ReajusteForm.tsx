@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, calcularReajusteApi, type ReajusteResponse } from "../api/client";
-import { formatCents, parseBrlToCents } from "../utils/format";
+import { formatCents, formatDecimalBr, parseBrlToCents } from "../utils/format";
 import { VerdictCard } from "./VerdictCard";
 
 interface ReajusteFormProps {
@@ -134,7 +134,7 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
           </span>
         </div>
 
-        <div className="field" style={{ justifyContent: "end" }}>
+        <div className="field" style={{ justifyContent: "center", paddingTop: "18px" }}>
           <label className="checkbox-row" htmlFor="reajuste-deflacao">
             <input
               id="reajuste-deflacao"
@@ -199,7 +199,7 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
               label: "Variação acumulada",
               value:
                 result.variacao_acumulada_percentual !== null
-                  ? `${result.variacao_acumulada_percentual}%`
+                  ? `${formatDecimalBr(result.variacao_acumulada_percentual)}%`
                   : "—",
             },
             {
@@ -225,8 +225,8 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
                   {result.memoria_mensal.map((linha) => (
                     <tr key={linha.competencia}>
                       <td>{linha.competencia}</td>
-                      <td>{linha.variacao_percentual}%</td>
-                      <td>{linha.fator_acumulado}</td>
+                      <td>{formatDecimalBr(linha.variacao_percentual)}%</td>
+                      <td>{formatDecimalBr(linha.fator_acumulado)}</td>
                     </tr>
                   ))}
                 </tbody>

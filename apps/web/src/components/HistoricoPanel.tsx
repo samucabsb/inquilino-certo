@@ -3,6 +3,7 @@ import { ApiError, fetchSimulacoes, type SimulationListResponse } from "../api/c
 import { formatDateTimeBr } from "../utils/format";
 
 interface HistoricoPanelProps {
+  isActive: boolean;
   refreshKey: number;
   onStartCalculation: () => void;
 }
@@ -13,7 +14,11 @@ const KIND_LABELS: Record<string, string> = {
   atraso: "Atraso",
 };
 
-export function HistoricoPanel({ refreshKey, onStartCalculation }: HistoricoPanelProps) {
+export function HistoricoPanel({
+  isActive,
+  refreshKey,
+  onStartCalculation,
+}: HistoricoPanelProps) {
   const [status, setStatus] = useState<"loading" | "error" | "success">("loading");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<SimulationListResponse["items"]>([]);
@@ -34,8 +39,9 @@ export function HistoricoPanel({ refreshKey, onStartCalculation }: HistoricoPane
   }, []);
 
   useEffect(() => {
+    if (!isActive) return;
     void carregar();
-  }, [carregar, refreshKey]);
+  }, [carregar, isActive, refreshKey]);
 
   return (
     <div className="panel">

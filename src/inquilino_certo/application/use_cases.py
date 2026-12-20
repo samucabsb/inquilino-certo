@@ -38,6 +38,11 @@ def _now_utc_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def _fmt_brl(cents: int) -> str:
+    value = f"{cents_to_decimal(cents):,.2f}"
+    return "R$ " + value.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
 def executar_reajuste(
     *,
     index_provider: IndexProvider,
@@ -68,8 +73,7 @@ def executar_reajuste(
     if result.novo_aluguel_cents is not None:
         summary = (
             f"Reajuste {indice.value} ({competencia_inicio} a {competencia_fim}): "
-            f"R$ {cents_to_decimal(aluguel_atual_cents)} -> "
-            f"R$ {cents_to_decimal(result.novo_aluguel_cents)}"
+            f"{_fmt_brl(aluguel_atual_cents)} -> {_fmt_brl(result.novo_aluguel_cents)}"
         )
     else:
         summary = f"Reajuste {indice.value} ({competencia_inicio} a {competencia_fim}): pendente"
@@ -125,7 +129,7 @@ def executar_multa_rescisao(
 
     summary = (
         f"Multa rescisão ({result.dias_restantes}/{result.dias_totais} dias): "
-        f"R$ {cents_to_decimal(result.multa_devida_cents)}"
+        f"{_fmt_brl(result.multa_devida_cents)}"
     )
     record = SimulationRecord(
         id=str(uuid.uuid4()),
@@ -181,9 +185,7 @@ def executar_atraso(
             return result, existing.id
 
     if result.total_devido_cents is not None:
-        summary = (
-            f"Atraso ({result.dias_atraso} dias): R$ {cents_to_decimal(result.total_devido_cents)}"
-        )
+        summary = f"Atraso ({result.dias_atraso} dias): {_fmt_brl(result.total_devido_cents)}"
     else:
         summary = f"Atraso ({result.dias_atraso} dias): pendente"
 

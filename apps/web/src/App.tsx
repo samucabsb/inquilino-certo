@@ -66,16 +66,43 @@ export function App() {
         ))}
       </nav>
 
-      <main id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-        {activeTab === "reajuste" && <ReajusteForm onSuccess={bumpHistory} />}
-        {activeTab === "multa" && <MultaRescisaoForm onSuccess={bumpHistory} />}
-        {activeTab === "atraso" && <AtrasoForm onSuccess={bumpHistory} />}
-        {activeTab === "historico" && (
+      <main>
+        <div
+          id="panel-reajuste"
+          role="tabpanel"
+          aria-labelledby="tab-reajuste"
+          hidden={activeTab !== "reajuste"}
+        >
+          <ReajusteForm onSuccess={bumpHistory} />
+        </div>
+        <div
+          id="panel-multa"
+          role="tabpanel"
+          aria-labelledby="tab-multa"
+          hidden={activeTab !== "multa"}
+        >
+          <MultaRescisaoForm onSuccess={bumpHistory} />
+        </div>
+        <div
+          id="panel-atraso"
+          role="tabpanel"
+          aria-labelledby="tab-atraso"
+          hidden={activeTab !== "atraso"}
+        >
+          <AtrasoForm onSuccess={bumpHistory} />
+        </div>
+        <div
+          id="panel-historico"
+          role="tabpanel"
+          aria-labelledby="tab-historico"
+          hidden={activeTab !== "historico"}
+        >
           <HistoricoPanel
+            isActive={activeTab === "historico"}
             refreshKey={refreshKey}
             onStartCalculation={() => setActiveTab("reajuste")}
           />
-        )}
+        </div>
       </main>
 
       <footer className="site-footer">

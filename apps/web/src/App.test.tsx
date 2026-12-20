@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { formatCents, parseBrlToCents } from "./utils/format";
+import { formatCents, formatDecimalBr, parseBrlToCents } from "./utils/format";
 
 describe("format utils", () => {
   it("converte BRL para centavos sem float", () => {
@@ -11,6 +11,7 @@ describe("format utils", () => {
     expect(parseBrlToCents("2500.05")).toBe(250005);
     expect(parseBrlToCents("abc")).toBeNull();
     expect(formatCents(250050)).toContain("2.500,50");
+    expect(formatDecimalBr("4.2644")).toBe("4,2644");
   });
 });
 
@@ -75,7 +76,8 @@ describe("App — 4 estados e acessibilidade", () => {
     render(<App />);
 
     expect(screen.getByText(/não promete causa ganha/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pronto para conferir/i)).toBeInTheDocument();
+    const panel = screen.getByRole("tabpanel", { name: /reajuste/i });
+    expect(within(panel).getByText(/Pronto para conferir/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /conferir reajuste/i }));
 
@@ -87,16 +89,31 @@ describe("App — 4 estados e acessibilidade", () => {
 
   it("exibe estado de erro acionável (RFC 9457) quando API falha", async () => {
     const user = userEvent.setup();
-    fetchMock.mockImplementationOnce(() =>
-      Promise.resolve(new Response(JSON.stringify({ version: "2026-11", fonte: "BCB", coletado_em_utc: "", sha256: "abc", series_disponiveis: {} }), { status: 200 })),
-    );
-    fetchMock.mockImplementationOnce(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ detail: "Serviço temporariamente indisponível." }), {
-          status: 503,
-        }),
-      ),
-    );
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/indices")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              version: "2026-11",
+              fonte: "BCB",
+              coletado_em_utc: "",
+              sha256: "abc",
+              series_disponiveis: {},
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/calculos/reajuste")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "Serviço temporariamente indisponível." }), {
+            status: 503,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+    });
 
     render(<App />);
     await user.click(screen.getByRole("button", { name: /conferir reajuste/i }));

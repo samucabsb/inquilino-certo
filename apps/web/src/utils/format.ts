@@ -36,3 +36,7 @@ export function formatDateTimeBr(isoUtc: string): string {
     timeStyle: "short",
   }).format(dt);
 }
+
+export function formatDecimalBr(raw: string): string {
+  return raw.replace(".", ",");
+}
