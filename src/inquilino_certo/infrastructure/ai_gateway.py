@@ -8,6 +8,8 @@ import hashlib
 import json
 import os
 import secrets
+import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -79,21 +81,84 @@ class GatewayResult:
     tokens_out: int
 
 
+class PromptIntegrityError(RuntimeError):
+    """Prompt divergente do hash SHA-256 congelado em versao_congelada.json."""
+
+
 def load_prompt(path: Path) -> tuple[str, str]:
     text = path.read_text(encoding="utf-8")
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return text, digest
 
 
+def load_verified_prompts(manifest_path: Path) -> dict[str, tuple[str, str]]:
+    """Carrega prompts 1× no lifespan e valida SHA-256 contra versao_congelada.json."""
+    if not manifest_path.is_file():
+        raise PromptIntegrityError(f"Manifesto de prompts não encontrado: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = manifest.get("prompts", {})
+    loaded: dict[str, tuple[str, str]] = {}
+    for name, meta in entries.items():
+        prompt_path = Path(str(meta["file"]))
+        if not prompt_path.is_file():
+            raise PromptIntegrityError(f"Prompt ausente: {prompt_path}")
+        text, actual_sha = load_prompt(prompt_path)
+        expected_sha = str(meta["sha256"])
+        if actual_sha != expected_sha:
+            raise PromptIntegrityError(
+                f"Hash SHA-256 inválido para prompt '{name}': {actual_sha} != {expected_sha}"
+            )
+        loaded[str(name)] = (text, actual_sha)
+    return loaded
+
+
 class AIGateway:
-    def __init__(self, config: AIGatewayConfig) -> None:
+    def __init__(
+        self,
+        config: AIGatewayConfig,
+        *,
+        cache_max_entries: int = 256,
+        cache_ttl_seconds: float = 3600.0,
+        breaker_cooldown_seconds: float = 60.0,
+    ) -> None:
         self.config = config
         self._client = httpx.AsyncClient(timeout=config.timeout_seconds)
-        self._cache: dict[str, GatewayResult] = {}
+        self._cache: OrderedDict[str, tuple[float, GatewayResult]] = OrderedDict()
+        self._cache_max_entries = max(1, cache_max_entries)
+        self._cache_ttl_seconds = max(1.0, cache_ttl_seconds)
+        self._breaker_cooldown_seconds = max(1.0, breaker_cooldown_seconds)
+        self._breaker_opened_at: float | None = None
         self._quota_day = datetime.now(UTC).date().isoformat()
         self._quota_used = 0
         self._consecutive_failures = 0
         self.validate_startup_policy()
+
+    def _cache_get(self, key: str) -> GatewayResult | None:
+        entry = self._cache.get(key)
+        if entry is None:
+            return None
+        expires_at, result = entry
+        if time.monotonic() >= expires_at:
+            self._cache.pop(key, None)
+            return None
+        self._cache.move_to_end(key)
+        return result
+
+    def _cache_set(self, key: str, result: GatewayResult) -> None:
+        expires_at = time.monotonic() + self._cache_ttl_seconds
+        self._cache[key] = (expires_at, result)
+        self._cache.move_to_end(key)
+        while len(self._cache) > self._cache_max_entries:
+            self._cache.popitem(last=False)
+
+    def _record_failure(self) -> None:
+        self._consecutive_failures += 1
+        if self._consecutive_failures >= 5:
+            self._breaker_opened_at = time.monotonic()
+
+    def _record_success(self) -> None:
+        self._consecutive_failures = 0
+        self._breaker_opened_at = None
 
     def validate_startup_policy(self) -> None:
         if (
@@ -119,8 +184,17 @@ class AIGateway:
             AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="daily_quota").inc()
             raise AIGatewayError("Cota diária global de IA atingida.")
         if self._consecutive_failures >= 5:
-            AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="circuit_open").inc()
-            raise AIGatewayError("Provedor de IA em circuit breaker; use fallback determinístico.")
+            now = time.monotonic()
+            if self._breaker_opened_at is None:
+                self._breaker_opened_at = now
+            if now - self._breaker_opened_at < self._breaker_cooldown_seconds:
+                AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="circuit_open").inc()
+                raise AIGatewayError(
+                    "Provedor de IA em circuit breaker; use fallback determinístico."
+                )
+            # Cooldown expirado -> estado half-open permite 1 sondagem de recuperação.
+            self._consecutive_failures = 4
+            self._breaker_opened_at = None
 
     def _cache_key(self, prompt_sha: str, user_payload: str) -> str:
         raw = f"{self.config.provider}|{self.config.model}|{prompt_sha}|{user_payload}"
@@ -138,12 +212,12 @@ class AIGateway:
         safe_payload = user_payload[:max_chars]
 
         key = self._cache_key(prompt_sha, safe_payload)
-        if key in self._cache:
+        cached_hit = self._cache_get(key)
+        if cached_hit is not None:
             AI_CACHE_HITS_TOTAL.inc()
-            hit = self._cache[key]
             return GatewayResult(
-                content=hit.content,
-                provider=hit.provider,
+                content=cached_hit.content,
+                provider=cached_hit.provider,
                 cached=True,
                 tokens_in=0,
                 tokens_out=0,
@@ -173,7 +247,7 @@ class AIGateway:
                 tokens_in=tokens_in,
                 tokens_out=tokens_out,
             )
-            self._cache[key] = res
+            self._cache_set(key, res)
             AI_TOKENS_TOTAL.labels(provider="stub", direction="in").inc(tokens_in)
             AI_TOKENS_TOTAL.labels(provider="stub", direction="out").inc(tokens_out)
             return res
@@ -230,7 +304,7 @@ class AIGateway:
                     tokens_in = int(usage.get("prompt_tokens", 0))
                     tokens_out = int(usage.get("completion_tokens", 0))
 
-                self._consecutive_failures = 0
+                self._record_success()
                 AI_TOKENS_TOTAL.labels(provider=self.config.provider, direction="in").inc(tokens_in)
                 AI_TOKENS_TOTAL.labels(provider=self.config.provider, direction="out").inc(
                     tokens_out
@@ -242,11 +316,11 @@ class AIGateway:
                     tokens_in=tokens_in,
                     tokens_out=tokens_out,
                 )
-                self._cache[key] = result
+                self._cache_set(key, result)
                 return result
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 last_err = exc
-                self._consecutive_failures += 1
+                self._record_failure()
 
         raise AIGatewayError(f"Falha ao consultar provedor {self.config.provider}.") from last_err
 
@@ -265,12 +339,12 @@ class AIGateway:
         """Compara par de fotos sanitizadas via Ollama visão (ou stub determinístico)."""
         cache_input = f"vision|{self.config.vision_model}|{entrada_sha256}|{saida_sha256}"
         key = self._cache_key(prompt_sha, f"{cache_input}|{observacao_usuario[:200]}")
-        if key in self._cache:
+        cached_hit = self._cache_get(key)
+        if cached_hit is not None:
             AI_CACHE_HITS_TOTAL.inc()
-            hit = self._cache[key]
             return GatewayResult(
-                content=hit.content,
-                provider=hit.provider,
+                content=cached_hit.content,
+                provider=cached_hit.provider,
                 cached=True,
                 tokens_in=0,
                 tokens_out=0,
@@ -301,7 +375,7 @@ class AIGateway:
                 tokens_in=tokens_in,
                 tokens_out=tokens_out,
             )
-            self._cache[key] = res
+            self._cache_set(key, res)
             AI_TOKENS_TOTAL.labels(provider="stub", direction="in").inc(tokens_in)
             AI_TOKENS_TOTAL.labels(provider="stub", direction="out").inc(tokens_out)
             return res
@@ -345,7 +419,7 @@ class AIGateway:
             content = str(data.get("message", {}).get("content", "{}"))
             tokens_in = int(data.get("prompt_eval_count", 0))
             tokens_out = int(data.get("eval_count", 0))
-            self._consecutive_failures = 0
+            self._record_success()
             AI_TOKENS_TOTAL.labels(provider="ollama", direction="in").inc(tokens_in)
             AI_TOKENS_TOTAL.labels(provider="ollama", direction="out").inc(tokens_out)
             result = GatewayResult(
@@ -355,10 +429,10 @@ class AIGateway:
                 tokens_in=tokens_in,
                 tokens_out=tokens_out,
             )
-            self._cache[key] = result
+            self._cache_set(key, result)
             return result
         except (httpx.HTTPError, KeyError, ValueError) as exc:
-            self._consecutive_failures += 1
+            self._record_failure()
             raise AIGatewayError("Falha ao consultar modelo de visão local (Ollama).") from exc
 
     async def aclose(self) -> None:

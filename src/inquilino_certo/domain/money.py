@@ -54,3 +54,13 @@ def decimal_to_cents(value: Decimal) -> int:
         return int((rounded * _HUNDRED).to_integral_exact(rounding=ROUND_HALF_UP))
     except InvalidOperation as exc:
         raise ValueError("Não foi possível converter Decimal para centavos.") from exc
+
+
+def format_brl(cents: int) -> str:
+    """Formata centavos inteiros em padrão monetário PT-BR (ex.: R$ 1.234,56)."""
+    if isinstance(cents, bool) or not isinstance(cents, int):
+        raise TypeError("Centavos devem ser inteiro.")
+    sign = "-" if cents < 0 else ""
+    abs_dec = cents_to_decimal(abs(cents))
+    raw = f"{abs_dec:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return f"{sign}R$ {raw}"

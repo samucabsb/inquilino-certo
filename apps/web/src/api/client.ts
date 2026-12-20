@@ -35,10 +35,17 @@ export class ApiError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 10_000;
+const EXTRACT_TIMEOUT_MS = 25_000;
+const AUDIT_TIMEOUT_MS = 55_000;
+const VISTORIA_TIMEOUT_MS = 105_000;
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function requestJson<T>(
+  url: string,
+  init?: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -124,37 +131,70 @@ export function fetchSimulacoes(limit = 20): Promise<SimulationListResponse> {
   return requestJson<SimulationListResponse>(`/api/v1/simulacoes?limit=${limit}`);
 }
 
-export async function extrairContratoApi(input: {
+async function requestMultipart<T>(
+  url: string,
+  form: FormData,
+  fallbackMessage: string,
+  timeoutMs: number,
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      body: form,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      let detail = fallbackMessage;
+      try {
+        const problem = (await response.json()) as ProblemDetails;
+        if (problem.detail) detail = problem.detail;
+      } catch {
+        // mantém mensagem padrão
+      }
+      throw new ApiError(detail, response.status);
+    }
+    return (await response.json()) as T;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("O processamento demorou demais. Tente novamente em instantes.", 408);
+    }
+    throw new ApiError(
+      "Sem conexão com o servidor. Confira se a API está ativa e tente novamente.",
+      0,
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function extrairContratoApi(input: {
   texto?: string;
   arquivo?: File | null;
 }): Promise<ExtractContractResponse> {
   const form = new FormData();
   if (input.texto && input.texto.trim()) form.append("texto", input.texto);
   if (input.arquivo) form.append("arquivo", input.arquivo);
-
-  const response = await fetch("/api/v1/contratos/extrair", {
-    method: "POST",
-    credentials: "same-origin",
-    body: form,
-  });
-  if (!response.ok) {
-    let detail = "Não foi possível extrair o contrato.";
-    try {
-      const problem = (await response.json()) as ProblemDetails;
-      if (problem.detail) detail = problem.detail;
-    } catch {
-      // mantém mensagem padrão
-    }
-    throw new ApiError(detail, response.status);
-  }
-  return (await response.json()) as ExtractContractResponse;
+  return requestMultipart<ExtractContractResponse>(
+    "/api/v1/contratos/extrair",
+    form,
+    "Não foi possível extrair o contrato.",
+    EXTRACT_TIMEOUT_MS,
+  );
 }
 
 export function auditarContratoApi(payload: AuditContractRequest): Promise<AuditContractResponse> {
-  return requestJson<AuditContractResponse>("/api/v1/contratos/auditar", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return requestJson<AuditContractResponse>(
+    "/api/v1/contratos/auditar",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    AUDIT_TIMEOUT_MS,
+  );
 }
 
 export function registerApi(payload: AuthCredentialsRequest): Promise<AuthUserResponse> {
@@ -179,21 +219,21 @@ export function fetchMeApi(): Promise<AuthUserResponse> {
   return requestJson<AuthUserResponse>("/api/v1/auth/me");
 }
 
-export async function compararVistoriaApi(form: FormData): Promise<VistoriaResponse> {
-  const response = await fetch("/api/v1/vistoria/comparar", {
-    method: "POST",
+export async function deleteMeApi(): Promise<void> {
+  const response = await fetch("/api/v1/auth/me", {
+    method: "DELETE",
     credentials: "same-origin",
-    body: form,
   });
-  if (!response.ok) {
-    let detail = "Não foi possível processar a vistoria.";
-    try {
-      const problem = (await response.json()) as ProblemDetails;
-      if (problem.detail) detail = problem.detail;
-    } catch {
-      // mantém mensagem padrão
-    }
-    throw new ApiError(detail, response.status);
+  if (!response.ok && response.status !== 204) {
+    throw new ApiError("Não foi possível excluir sua conta. Tente novamente.", response.status);
   }
-  return (await response.json()) as VistoriaResponse;
+}
+
+export function compararVistoriaApi(form: FormData): Promise<VistoriaResponse> {
+  return requestMultipart<VistoriaResponse>(
+    "/api/v1/vistoria/comparar",
+    form,
+    "Não foi possível processar a vistoria.",
+    VISTORIA_TIMEOUT_MS,
+  );
 }

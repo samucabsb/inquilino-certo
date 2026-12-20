@@ -1,26 +1,19 @@
-"""Rotas da Fase 2: busca legal RAG FTS5, extração HITL e auditoria de contrato."""
+"""Rotas finas da Fase 2: busca legal RAG FTS5, extração HITL e auditoria de contrato."""
 
 from __future__ import annotations
 
-import json
-import uuid
-from datetime import UTC, datetime
+import asyncio
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
 from inquilino_certo.api.auth_routes import get_optional_user
+from inquilino_certo.application.audit_use_cases import executar_auditoria_contrato
 from inquilino_certo.application.ports import SimulationRepository
-from inquilino_certo.domain.contract_audit import (
-    audit_contract_deterministic,
-    detect_prompt_injection,
-    extract_fields_deterministic,
-    redact_pii,
-)
-from inquilino_certo.domain.models import IndexName, SimulationKind, SimulationRecord, Verdict
-from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayError, load_prompt
+from inquilino_certo.domain.contract_audit import extract_fields_deterministic, redact_pii
+from inquilino_certo.domain.models import IndexName, Verdict
+from inquilino_certo.infrastructure.ai_gateway import AIGateway
 from inquilino_certo.infrastructure.legal_rag import LegalRagIndex
 from inquilino_certo.infrastructure.metrics import AI_GUARDRAIL_BLOCKS_TOTAL
 from inquilino_certo.infrastructure.pdf_extractor import (
@@ -31,7 +24,7 @@ from inquilino_certo.infrastructure.pdf_extractor import (
 
 router = APIRouter(prefix="/api/v1", tags=["rag-e-contratos"])
 
-_PROMPT_AUDITAR_PATH = Path("prompts/auditar_contrato.md")
+_MAX_AUDIT_TEXT_CHARS = 20_000
 
 
 class _StrictAuditModel(BaseModel):
@@ -65,6 +58,8 @@ class ExtractContractResponse(_StrictAuditModel):
     clausulas_atencao: list[str]
     pii_mascarados: int
     prompt_injection_detectado: bool
+    texto_redigido: str
+    texto_truncado: bool
     texto_redigido_preview: str
 
 
@@ -92,6 +87,7 @@ class AuditContractResponse(_StrictAuditModel):
     achados: list[AuditFindingDTO]
     evidencias_legais: list[LegalArticleDTO]
     resumo_ia: str | None
+    citacoes_validadas_ids: list[str]
     provider_usado: str
     prompt_injection_detectado: bool
     pii_mascarados: int
@@ -139,7 +135,7 @@ async def extrair_contrato(
     if arquivo is not None and arquivo.filename:
         file_bytes = await arquivo.read(MAX_PDF_BYTES + 1)
         try:
-            raw_text = extract_text_from_pdf_bytes(file_bytes)
+            raw_text = await asyncio.to_thread(extract_text_from_pdf_bytes, file_bytes)
         except InvalidPdfError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     elif texto and texto.strip():
@@ -155,6 +151,9 @@ async def extrair_contrato(
     if extracted.prompt_injection_detected:
         AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="prompt_injection").inc()
 
+    texto_truncado = len(redacted_text) > _MAX_AUDIT_TEXT_CHARS
+    texto_redigido = redacted_text[:_MAX_AUDIT_TEXT_CHARS]
+
     return ExtractContractResponse(
         exige_confirmacao_humana=True,
         aluguel_cents=extracted.aluguel_cents,
@@ -166,7 +165,9 @@ async def extrair_contrato(
         clausulas_atencao=list(extracted.clausulas_atencao),
         pii_mascarados=pii_count,
         prompt_injection_detectado=extracted.prompt_injection_detected,
-        texto_redigido_preview=redacted_text[:1500],
+        texto_redigido=texto_redigido,
+        texto_truncado=texto_truncado,
+        texto_redigido_preview=texto_redigido[:1500],
     )
 
 
@@ -181,11 +182,6 @@ async def auditar_contrato(
             detail="Confirme os campos lidos antes de gerar a auditoria (etapa HITL obrigatória).",
         )
 
-    redacted_text, pii_count = redact_pii(payload.clausulas_texto)
-    injection = detect_prompt_injection(redacted_text)
-    if injection:
-        AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="prompt_injection").inc()
-
     multa_dec: Decimal | None = None
     if payload.multa_base_alugueis is not None:
         try:
@@ -193,79 +189,37 @@ async def auditar_contrato(
         except InvalidOperation as exc:
             raise HTTPException(status_code=422, detail="Multa base inválida.") from exc
 
-    overall, achados, queries = audit_contract_deterministic(
+    gateway: AIGateway = request.app.state.ai_gateway
+    repo: SimulationRepository = request.app.state.simulation_repo
+    sys_prompt, prompt_sha = request.app.state.prompts["auditar_contrato"]
+    user = get_optional_user(request)
+
+    (
+        sim_id,
+        overall,
+        achados,
+        evidencias,
+        resumo_ia,
+        citacoes_validadas_ids,
+        provider_usado,
+        injection,
+        pii_count,
+        observacoes,
+    ) = await executar_auditoria_contrato(
+        rag=_rag(request),
+        gateway=gateway,
+        repo=repo,
+        sys_prompt=sys_prompt,
+        prompt_sha=prompt_sha,
         aluguel_cents=payload.aluguel_cents,
         indice=payload.indice,
         multa_base_alugueis=multa_dec,
         prazo_meses=payload.prazo_meses,
-        clausulas_texto=redacted_text,
+        clausulas_texto=payload.clausulas_texto,
+        user_id=user.id if user is not None else None,
     )
-
-    rag = _rag(request)
-    evidencias_map = {}
-    for q in queries or ("locacao aluguel multa",):
-        for art in rag.search(q, top_k=2):
-            evidencias_map[art.id] = art
-    evidencias = list(evidencias_map.values())[:6]
-
-    gateway: AIGateway = request.app.state.ai_gateway
-    observacoes: list[str] = [
-        "Auditoria informativa baseada em campos confirmados pelo usuário; não substitui advogado."
-    ]
     if injection:
-        observacoes.append(
-            "Trecho com tentativa de instrução injetada foi isolado como dado não confiável."
-        )
-
-    resumo_ia: str | None = None
-    provider_usado = "deterministic_fallback"
-    try:
-        sys_prompt, prompt_sha = load_prompt(_PROMPT_AUDITAR_PATH)
-        ev_block = "\n".join(f"- [{a.id}] {a.citacao}: {a.texto[:350]}" for a in evidencias)
-        user_payload = (
-            f"<evidencias_legais>\n{ev_block}\n</evidencias_legais>\n"
-            f"<documento>\n{redacted_text[:3000]}\n</documento>\n"
-            f"<veredito_deterministico>{overall.value}</veredito_deterministico>"
-        )
-        gw_res = await gateway.complete_json(
-            system_prompt=sys_prompt,
-            prompt_sha=prompt_sha,
-            user_payload=user_payload,
-        )
-        provider_usado = gw_res.provider
-        parsed = json.loads(gw_res.content)
-        if isinstance(parsed, dict) and isinstance(parsed.get("resumo"), str):
-            resumo_ia = parsed["resumo"][:1000]
-    except (AIGatewayError, OSError, json.JSONDecodeError):
-        observacoes.append(
-            "Provedor de IA indisponível; auditoria entregue apenas com motor determinístico e RAG."
-        )
-
-    user = get_optional_user(request)
-    repo: SimulationRepository = request.app.state.simulation_repo
-    sim_id = str(uuid.uuid4())
-    summary = f"Auditoria de contrato: {len(achados)} verificação(ões), {len(evidencias)} artigo(s)"
-    # Texto integral do contrato NÃO é persistido (minimização LGPD).
-    repo.save(
-        SimulationRecord(
-            id=sim_id,
-            kind=SimulationKind.AUDITORIA_CONTRATO,
-            veredito=overall,
-            summary=summary,
-            payload_json=json.dumps(
-                {
-                    "aluguel_cents": payload.aluguel_cents,
-                    "indice": payload.indice.value if payload.indice else None,
-                    "prazo_meses": payload.prazo_meses,
-                },
-                ensure_ascii=False,
-            ),
-            result_json=json.dumps({"veredito": overall.value}, ensure_ascii=False),
-            created_at_utc=datetime.now(UTC).isoformat(),
-            idempotency_key=None,
-            user_id=user.id if user is not None else None,
-        )
-    )
+        AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="prompt_injection").inc()
 
     return AuditContractResponse(
         simulacao_id=sim_id,
@@ -291,6 +245,7 @@ async def auditar_contrato(
             for a in evidencias
         ],
         resumo_ia=resumo_ia,
+        citacoes_validadas_ids=citacoes_validadas_ids,
         provider_usado=provider_usado,
         prompt_injection_detectado=injection,
         pii_mascarados=pii_count,

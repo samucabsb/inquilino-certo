@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections import defaultdict, deque
 
@@ -14,13 +15,37 @@ from inquilino_certo.infrastructure.auth_repo import AuthRepository, AuthUser
 SESSION_COOKIE_NAME = "ic_session"
 _AUTH_RATE_WINDOW_S = 60.0
 _AUTH_RATE_LIMIT = 15
+_AUTH_MAX_KEYS = 2048
 _auth_attempts: dict[str, deque[float]] = defaultdict(deque)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
+def _client_ip(request: Request) -> str:
+    # Em PaaS Fly.io, Fly-Client-IP é sobrescrito na borda pela plataforma.
+    fly_ip = request.headers.get("Fly-Client-IP")
+    if fly_ip and fly_ip.strip():
+        return fly_ip.strip()[:64]
+    return request.client.host if request.client else "unknown"
+
+
+def _prune_auth_buckets(now: float) -> None:
+    if len(_auth_attempts) <= _AUTH_MAX_KEYS:
+        return
+    expired = [
+        ip for ip, dq in _auth_attempts.items() if not dq or now - dq[-1] > _AUTH_RATE_WINDOW_S
+    ]
+    for ip in expired:
+        _auth_attempts.pop(ip, None)
+    # Se ainda exceder o teto, descarta entradas mais antigas
+    while len(_auth_attempts) > _AUTH_MAX_KEYS:
+        oldest_key = next(iter(_auth_attempts))
+        _auth_attempts.pop(oldest_key, None)
+
+
 def _check_auth_rate_limit(request: Request) -> None:
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _client_ip(request)
     now = time.monotonic()
+    _prune_auth_buckets(now)
     bucket = _auth_attempts[client_ip]
     while bucket and now - bucket[0] > _AUTH_RATE_WINDOW_S:
         bucket.popleft()
@@ -68,7 +93,7 @@ async def register(
 ) -> AuthUserResponse:
     _check_auth_rate_limit(request)
     auth = _auth_repo(request)
-    user = auth.create_user(email=payload.email, password=payload.password)
+    user = await asyncio.to_thread(auth.create_user, email=payload.email, password=payload.password)
     token = auth.create_session(user_id=user.id)
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
@@ -90,7 +115,9 @@ async def login(
 ) -> AuthUserResponse:
     _check_auth_rate_limit(request)
     auth = _auth_repo(request)
-    user = auth.authenticate(email=payload.email, password=payload.password)
+    user = await asyncio.to_thread(
+        auth.authenticate, email=payload.email, password=payload.password
+    )
     if user is None:
         raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
     token = auth.create_session(user_id=user.id)

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
+  deleteMeApi,
   fetchMeApi,
   loginApi,
   logoutApi,
@@ -20,6 +21,7 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     fetchMeApi()
@@ -48,7 +50,23 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
   async function handleLogout() {
     await logoutApi();
     setUser(null);
+    setConfirmDelete(false);
     onAuthChange();
+  }
+
+  async function handleDeleteAccount() {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      await deleteMeApi();
+      setUser(null);
+      setConfirmDelete(false);
+      onAuthChange();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Falha ao excluir conta.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -58,9 +76,39 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
           <span className="field-hint">
             Sessão ativa: <strong>{user.email}</strong>
           </span>
-          <button type="button" className="btn-secondary" onClick={() => void handleLogout()}>
-            Sair
-          </button>
+          <div className="actions-row">
+            <button type="button" className="btn-secondary" onClick={() => void handleLogout()}>
+              Sair
+            </button>
+            {!confirmDelete ? (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Excluir conta
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={loading}
+                  onClick={() => void handleDeleteAccount()}
+                >
+                  {loading ? "Excluindo..." : "Confirmar exclusão (LGPD)"}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={loading}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancelar
+                </button>
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <div className="auth-row">

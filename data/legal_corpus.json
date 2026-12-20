@@ -1,23 +1,23 @@
 {
-  "schema_version": "1.0",
-  "version": "2026-12-20",
-  "fonte": "Presidência da República — Planalto (texto compilado oficial)",
-  "coletado_em_utc": "2026-12-20T19:12:00Z",
+  "schema_version": "1.1",
+  "version": "2026-12-20-compilado",
+  "fonte": "Presidência da República — Planalto (texto compilado vigente)",
+  "coletado_em_utc": "2026-12-20T20:25:00Z",
   "artigos": [
     {
       "id": "l8245-art-4",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 4",
       "citacao": "Lei nº 8.245/1991, art. 4",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 4º Durante o prazo estipulado para a duração do contrato, não poderá o locador reaver o imóvel alugado. O locatário, todavia, poderá devolvê - lo, pagando a multa pactuada, segundo a proporção prevista no art. 924 do Código Civil e, na sua falta, a que for judicialmente estipulada."
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 4º Durante o prazo estipulado para a duração do contrato, não poderá o locador reaver o imóvel alugado. Com exceção ao que estipula o § 2 o do art. 54-A, o locatário, todavia, poderá devolvê-lo, pagando a multa pactuada, proporcional ao período de cumprimento do contrato, ou, na sua falta, a que for judicialmente estipulada. (Redação dada pela Lei nº 12.744, de 2012) Parágrafo único. O locatário ficará dispensado da multa se a devolução do imóvel decorrer de transferência, pelo seu empregador, privado ou público, para prestar serviços em localidades diversas daquela do início do contrato, e se notificar, por escrito, o locador com prazo de, no mínimo, trinta dias de antecedência."
     },
     {
       "id": "l8245-art-17",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 17",
       "citacao": "Lei nº 8.245/1991, art. 17",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 17. É livre a convenção do aluguel, vedada a sua estipulação em moeda estrangeira e a sua vinculação à variação cambial ou ao salário mínimo. Parágrafo único. Nas locações residenciais serão observadas os critérios de reajustes previstos na legislação específica."
     },
     {
@@ -25,7 +25,7 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 18",
       "citacao": "Lei nº 8.245/1991, art. 18",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 18. É lícito às partes fixar, de comum acordo, novo valor para o aluguel, bem como inserir ou modificar cláusula de reajuste."
     },
     {
@@ -33,7 +33,7 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 19",
       "citacao": "Lei nº 8.245/1991, art. 19",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 19. Não havendo acordo, o locador ou locatário, após três anos de vigência do contrato ou do acordo anteriormente realizado, poderão pedir revisão judicial do aluguel, a fim de ajustá - lo ao preço de mercado."
     },
     {
@@ -41,7 +41,7 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 20",
       "citacao": "Lei nº 8.245/1991, art. 20",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 20. Salvo as hipóteses do art. 42 e da locação para temporada, o locador não poderá exigir o pagamento antecipado do aluguel."
     },
     {
@@ -49,31 +49,31 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 21",
       "citacao": "Lei nº 8.245/1991, art. 21",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 21. O aluguel da sublocação não poderá exceder o da locação; nas habitações coletivas multifamiliares, a soma dos aluguéis não poderá ser superior ao dobro do valor da locação. Parágrafo único. O descumprimento deste artigo autoriza o sublocatário a reduzir o aluguel até os limites nele estabelecidos. SEÇÃO IV Dos deveres do locador e do locatário"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 21. O aluguel da sublocação não poderá exceder o da locação; nas habitações coletivas multifamiliares, a soma dos aluguéis não poderá ser superior ao dobro do valor da locação. Parágrafo único. O descumprimento deste artigo autoriza o sublocatário a reduzir o aluguel até os limites nele estabelecidos."
     },
     {
       "id": "l8245-art-22",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 22",
       "citacao": "Lei nº 8.245/1991, art. 22",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 22. O locador é obrigado a: I - entregar ao locatário o imóvel alugado em estado de servir ao uso a que se destina; II - garantir, durante o tempo da locação, o uso pacífico do imóvel locado; III - manter, durante a locação, a forma e o destino do imóvel; IV - responder pelos vícios ou defeitos anteriores à locação; V - fornecer ao locatário, caso este solicite, descrição minuciosa do estado do imóvel, quando de sua entrega, com expressa referência aos eventuais defeitos existentes; VI - fornecer ao locatário recibo discriminado das importâncias por este pagas, vedada a quitação genérica; VII - pagar as taxas de administração imobiliária, se houver, e de intermediações, nestas compreendidas as despesas necessárias à aferição da idoneidade do pretendente ou de seu fiador; VIII - pagar os impostos e taxas, e ainda o prêmio de seguro complementar contra fogo, que incidam ou venham a incidir sobre o imóvel, salvo disposição expressa em contrário no contrato; IX - exibir ao locatário, quando solicitado, os comprovantes relativos às parcelas que estejam sendo exigidas; X - pagar as despesas extraordinárias de condomínio. Parágrafo único. Por despesas extraordinárias de condomínio [...]"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 22. O locador é obrigado a: I - entregar ao locatário o imóvel alugado em estado de servir ao uso a que se destina; II - garantir, durante o tempo da locação, o uso pacífico do imóvel locado; III - manter, durante a locação, a forma e o destino do imóvel; IV - responder pelos vícios ou defeitos anteriores à locação; V - fornecer ao locatário, caso este solicite, descrição minuciosa do estado do imóvel, quando de sua entrega, com expressa referência aos eventuais defeitos existentes; VI - fornecer ao locatário recibo discriminado das importâncias por este pagas, vedada a quitação genérica; VII - pagar as taxas de administração imobiliária, se houver, e de intermediações, nestas compreendidas as despesas necessárias à aferição da idoneidade do pretendente ou de seu fiador; VIII - pagar os impostos e taxas, e ainda o prêmio de seguro complementar contra fogo, que incidam ou venham a incidir sobre o imóvel, salvo disposição expressa em contrário no contrato; IX - exibir ao locatário, quando solicitado, os comprovantes relativos às parcelas que estejam sendo exigidas; X - pagar as despesas extraordinárias de condomínio. Parágrafo único. Por despesas extraordinárias de condomínio se entendem aquelas que não se refiram aos gastos rotineiros de manutenção do edifício, especialmente: a) obras de reformas ou acréscimos que interessem à estrutura integral do imóvel; b) pintura das fachadas, empenas, poços de aeração e iluminação, bem como das esquadrias externas; c) obras destinadas a repor as condições de habitabilidade do edifício; d) indenizações trabalhistas e previdenciárias pela dispensa de empregados, ocorridas em data anterior ao início da locação; e) instalação de equipamento de segurança e de incêndio, de telefonia, de intercomunicação, de esporte e de lazer; f) despesas de decoração e paisagismo nas partes de uso comum; g) constituição de fundo de reserva."
     },
     {
       "id": "l8245-art-23",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 23",
       "citacao": "Lei nº 8.245/1991, art. 23",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 23. O locatário é obrigado a: I - pagar pontualmente o aluguel e os encargos da locação, legal ou contratualmente exigíveis, no prazo estipulado ou, em sua falta, até o sexto dia útil do mês seguinte ao vencido, no imóvel locado, quando outro local não tiver sido indicado no contrato; II - servir - se do imóvel para o uso convencionado ou presumido, compatível com a natureza deste e com o fim a que se destina, devendo tratá - lo com o mesmo cuidado como se fosse seu; III - restituir o imóvel, finda a locação, no estado em que o recebeu, salvo as deteriorações decorrentes do seu uso normal; IV - levar imediatamente ao conhecimento do locador o surgimento de qualquer dano ou defeito cuja reparação a este incumba, bem como as eventuais turbações de terceiros; V - realizar a imediata reparação dos danos verificados no imóvel, ou nas suas instalações, provocadas por si, seus dependentes, familiares, visitantes ou prepostos; VI - não modificar a forma interna ou externa do imóvel sem o consentimento prévio e por escrito do locador; VII - entregar imediatamente ao locador os documentos de cobrança de tributos e encargos condominiais, bem como qualquer intimação, multa ou exigência [...]"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 23. O locatário é obrigado a: I - pagar pontualmente o aluguel e os encargos da locação, legal ou contratualmente exigíveis, no prazo estipulado ou, em sua falta, até o sexto dia útil do mês seguinte ao vencido, no imóvel locado, quando outro local não tiver sido indicado no contrato; II - servir - se do imóvel para o uso convencionado ou presumido, compatível com a natureza deste e com o fim a que se destina, devendo tratá - lo com o mesmo cuidado como se fosse seu; III - restituir o imóvel, finda a locação, no estado em que o recebeu, salvo as deteriorações decorrentes do seu uso normal; IV - levar imediatamente ao conhecimento do locador o surgimento de qualquer dano ou defeito cuja reparação a este incumba, bem como as eventuais turbações de terceiros; V - realizar a imediata reparação dos danos verificados no imóvel, ou nas suas instalações, provocadas por si, seus dependentes, familiares, visitantes ou prepostos; VI - não modificar a forma interna ou externa do imóvel sem o consentimento prévio e por escrito do locador; VII - entregar imediatamente ao locador os documentos de cobrança de tributos e encargos condominiais, bem como qualquer intimação, multa ou exigência de autoridade pública, ainda que dirigida a ele, locatário; VIII - pagar as despesas de telefone e de consumo de força, luz e gás, água e esgoto; IX - permitir a vistoria do imóvel pelo locador ou por seu mandatário, mediante combinação prévia de dia e hora, bem como admitir que seja o mesmo visitado e examinado por terceiros, na hipótese prevista no art. 27; X - cumprir integralmente a convenção de condomínio e os regulamentos internos; XI - pagar o prêmio do seguro de fiança; XII - pagar as despesas ordinárias de condomínio. § 1º Por despesas ordinárias de condomínio se entendem as necessárias à administração respectiva, especialmente: a) salários, encargos trabalhistas, contribuições previdenciárias e sociais dos empregados do condomínio; b) consumo de água e esgoto, gás, luz e força das áreas de uso comum; c) limpeza, conservação e pintura das instalações e dependências de uso comum; d) manutenção e conservação das instalações e equipamentos hidráulicos, elétricos, mecânicos e de segurança, de uso comum; e) manutenção e conservação das instalações e equipamentos de uso comum destinados à prática de esportes e lazer; f) manutenção e conservação de elevadores, porteiro eletrônico e antenas coletivas; g) pequenos reparos nas dependências e instalações elétricas e hidráulicas de uso comum; h) rateios de saldo devedor, salvo se referentes a período anterior ao início da locação; i) reposição do fundo de reserva, total ou parcialmente utilizado no custeio ou complementação das despesas referidas nas alíneas anteriores, salvo se referentes a período anterior ao início da locação. § 2º O locatário fica obrigado ao pagamento das despesas referidas no parágrafo anterior, desde que comprovadas a previsão orçamentária e o rateio mensal, podendo exigir a qualquer tempo a comprovação das mesmas. § 3º No edifício constituído por unidades imobiliárias autônomas, de propriedade da mesma pessoa, os locatários ficam obrigados ao pagamento das despesas referidas no § 1º deste artigo, desde que comprovadas."
     },
     {
       "id": "l8245-art-25",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 25",
       "citacao": "Lei nº 8.245/1991, art. 25",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 25. Atribuída ao locatário a responsabilidade pelo pagamento dos tributos, encargos e despesas ordinárias de condomínio, o locador poderá cobrar tais verbas juntamente com o aluguel do mês a que se refiram. Parágrafo único. Se o locador antecipar os pagamentos, a ele pertencerão as vantagens daí advindas, salvo se o locatário reembolsá - lo integralmente."
     },
     {
@@ -81,7 +81,7 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 27",
       "citacao": "Lei nº 8.245/1991, art. 27",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 27. No caso de venda, promessa de venda, cessão ou promessa de cessão de direitos ou dação em pagamento, o locatário tem preferência para adquirir o imóvel locado, em igualdade de condições com terceiros, devendo o locador dar - lhe conhecimento do negócio mediante notificação judicial, extrajudicial ou outro meio de ciência inequívoca. Parágrafo único. A comunicação deverá conter todas as condições do negócio e, em especial, o preço, a forma de pagamento, a existência de ônus reais, bem como o local e horário em que pode ser examinada a documentação pertinente."
     },
     {
@@ -89,7 +89,7 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 35",
       "citacao": "Lei nº 8.245/1991, art. 35",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 35. Salvo expressa disposição contratual em contrário, as benfeitorias necessárias introduzidas pelo locatário, ainda que não autorizadas pelo locador, bem como as úteis, desde que autorizadas, serão indenizáveis e permitem o exercício do direito de retenção."
     },
     {
@@ -97,31 +97,39 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 36",
       "citacao": "Lei nº 8.245/1991, art. 36",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 36. As benfeitorias voluptuárias não serão indenizáveis, podendo ser levantadas pelo locatário, finda a locação, desde que sua retirada não afete a estrutura e a substância do imóvel. SEÇÃO VII Das garantias locatícias"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 36. As benfeitorias voluptuárias não serão indenizáveis, podendo ser levantadas pelo locatário, finda a locação, desde que sua retirada não afete a estrutura e a substância do imóvel."
     },
     {
       "id": "l8245-art-37",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 37",
       "citacao": "Lei nº 8.245/1991, art. 37",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 37. No contrato de locação, pode o locador exigir do locatário as seguintes modalidades de garantia: I - caução; II - fiança; III - seguro de fiança locatícia. IV - cessão fiduciária de quotas de fundo de investimento. (Incluído pela Lei nº 11.196, de 2005) Parágrafo único. É vedada, sob pena de nulidade, mais de uma das modalidades de garantia num mesmo contrato de locação."
+    },
+    {
+      "id": "l8245-art-38",
+      "lei": "Lei nº 8.245/1991",
+      "artigo": "Art. 38",
+      "citacao": "Lei nº 8.245/1991, art. 38",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 38. A caução poderá ser em bens móveis ou imóveis. § 1º A caução em bens móveis deverá ser registrada em cartório de títulos e documentos; a em bens imóveis deverá ser averbada à margem da respectiva matrícula. § 2º A caução em dinheiro, que não poderá exceder o equivalente a três meses de aluguel, será depositada em caderneta de poupança, autorizada, pelo Poder Público e por ele regulamentada, revertendo em benefício do locatário todas as vantagens dela decorrentes por ocasião do levantamento da soma respectiva. § 3º A caução em títulos e ações deverá ser substituída, no prazo de trinta dias, em caso de concordata, falência ou liquidação das sociedades emissoras."
     },
     {
       "id": "l8245-art-42",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 42",
       "citacao": "Lei nº 8.245/1991, art. 42",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 42. Não estando a locação garantida por qualquer das modalidades, o locador poderá exigir do locatário o pagamento do aluguel e encargos até o sexto dia útil do mês vincendo. SEÇÃO VIII Das penalidades criminais e civis"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 42. Não estando a locação garantida por qualquer das modalidades, o locador poderá exigir do locatário o pagamento do aluguel e encargos até o sexto dia útil do mês vincendo."
     },
     {
       "id": "l8245-art-43",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 43",
       "citacao": "Lei nº 8.245/1991, art. 43",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 43. Constitui contravenção penal, punível com prisão simples de cinco dias a seis meses ou multa de três a doze meses do valor do último aluguel atualizado, revertida em favor do locatário: I - exigir, por motivo de locação ou sublocação, quantia ou valor além do aluguel e encargos permitidos; II - exigir, por motivo de locação ou sublocação, mais de uma modalidade de garantia num mesmo contrato de locação; III - cobrar antecipadamente o aluguel, salvo a hipótese do art. 42 e da locação para temporada."
     },
     {
@@ -129,15 +137,15 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 45",
       "citacao": "Lei nº 8.245/1991, art. 45",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 45. São nulas de pleno direito as cláusulas do contrato de locação que visem a elidir os objetivos da presente lei, notadamente as que proíbam a prorrogação prevista no art. 47, ou que afastem o direito à renovação, na hipótese do art. 51, ou que imponham obrigações pecuniárias para tanto. CAPÍTULO II Das Disposições Especiais SEÇÃO I Da locação residencial"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 45. São nulas de pleno direito as cláusulas do contrato de locação que visem a elidir os objetivos da presente lei, notadamente as que proíbam a prorrogação prevista no art. 47, ou que afastem o direito à renovação, na hipótese do art. 51, ou que imponham obrigações pecuniárias para tanto."
     },
     {
       "id": "l8245-art-46",
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 46",
       "citacao": "Lei nº 8.245/1991, art. 46",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
       "texto": "Art. 46. Nas locações ajustadas por escrito e por prazo igual ou superior a trinta meses, a resolução do contrato ocorrerá findo o prazo estipulado, independentemente de notificação ou aviso. § 1º Findo o prazo ajustado, se o locatário continuar na posse do imóvel alugado por mais de trinta dias sem oposição do locador, presumir - se - á prorrogada a locação por prazo indeterminado, mantidas as demais cláusulas e condições do contrato. § 2º Ocorrendo a prorrogação, o locador poderá denunciar o contrato a qualquer tempo, concedido o prazo de trinta dias para desocupação."
     },
     {
@@ -145,8 +153,8 @@
       "lei": "Lei nº 8.245/1991",
       "artigo": "Art. 47",
       "citacao": "Lei nº 8.245/1991, art. 47",
-      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245.htm",
-      "texto": "Art. 47. Quando ajustada verbalmente ou por escrito e como prazo inferior a trinta meses, findo o prazo estabelecido, a locação prorroga - se automaticamente, por prazo indeterminado, somente podendo ser retomado o imóvel: I - Nos casos do art. 9º; II - em decorrência de extinção do contrato de trabalho, se a ocupação do imóvel pelo locatário relacionada com o seu emprego; III - se for pedido para uso próprio, de seu cônjuge ou companheiro, ou para uso residencial de ascendente ou descendente que não disponha, assim como seu cônjuge ou companheiro, de imóvel residencial próprio; IV - se for pedido para demolição e edificação licenciada ou para a realização de obras aprovadas pelo Poder Público, que aumentem a área construída, em, no mínimo, vinte por cento ou, se o imóvel for destinado a exploração de hotel ou pensão, em cinqüenta por cento; V - se a vigência ininterrupta da locação ultrapassar cinco anos. § 1º Na hipótese do inciso III, a necessidade deverá ser judicialmente demonstrada, se: a) O retomante, alegando necessidade de usar o imóvel, estiver ocupando, com a mesma finalidade, outro de sua propriedade situado nas mesma localidade ou, residindo ou utilizando imóvel [...]"
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+      "texto": "Art. 47. Quando ajustada verbalmente ou por escrito e como prazo inferior a trinta meses, findo o prazo estabelecido, a locação prorroga - se automaticamente, por prazo indeterminado, somente podendo ser retomado o imóvel: I - Nos casos do art. 9º; II - em decorrência de extinção do contrato de trabalho, se a ocupação do imóvel pelo locatário relacionada com o seu emprego; III - se for pedido para uso próprio, de seu cônjuge ou companheiro, ou para uso residencial de ascendente ou descendente que não disponha, assim como seu cônjuge ou companheiro, de imóvel residencial próprio; IV - se for pedido para demolição e edificação licenciada ou para a realização de obras aprovadas pelo Poder Público, que aumentem a área construída, em, no mínimo, vinte por cento ou, se o imóvel for destinado a exploração de hotel ou pensão, em cinqüenta por cento; V - se a vigência ininterrupta da locação ultrapassar cinco anos. § 1º Na hipótese do inciso III, a necessidade deverá ser judicialmente demonstrada, se: a) O retomante, alegando necessidade de usar o imóvel, estiver ocupando, com a mesma finalidade, outro de sua propriedade situado nas mesma localidade ou, residindo ou utilizando imóvel alheio, já tiver retomado o imóvel anteriormente; b) o ascendente ou descendente, beneficiário da retomada, residir em imóvel próprio. § 2º Nas hipóteses dos incisos III e IV, o retomante deverá comprovar ser proprietário, promissário comprador ou promissário cessionário, em caráter irrevogável, com imissão na posse do imóvel e título registrado junto à matrícula do mesmo."
     },
     {
       "id": "cc2002-art-394",
@@ -234,8 +242,8 @@
       "artigo": "Art. 578",
       "citacao": "Código Civil (Lei nº 10.406/2002), art. 578",
       "url": "https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm",
-      "texto": "Art. 578. Salvo disposição em contrário, o locatário goza do direito de retenção, no caso de benfeitorias necessárias, ou no de benfeitorias úteis, se estas houverem sido feitas com expresso consentimento do locador. CAPÍTULO VI Do Empréstimo Seção I Do Comodato"
+      "texto": "Art. 578. Salvo disposição em contrário, o locatário goza do direito de retenção, no caso de benfeitorias necessárias, ou no de benfeitorias úteis, se estas houverem sido feitas com expresso consentimento do locador."
     }
   ],
-  "sha256": "ccaa959440e4f95d9385f960ba12d1be3eed5b3695bcb175a667559b4f17d54a"
+  "sha256": "586fb21133481140a13682a46ccdc1a74508cd53f15ac6251a7f6aa27deb4f5a"
 }

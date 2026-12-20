@@ -11,6 +11,7 @@ from inquilino_certo.domain.money import (
     decimal_to_cents,
     ensure_non_negative_cents,
     ensure_positive_cents,
+    format_brl,
 )
 
 _HUNDRED = Decimal("100")
@@ -160,7 +161,7 @@ def calcular_atraso(
         diferenca_cents = valor_cobrado_cents - total_devido
         sinal = "acima" if diferenca_cents > 0 else "abaixo"
         observacoes.append(
-            f"Valor cobrado está R$ {abs(cents_to_decimal(diferenca_cents))} {sinal} do calculado."
+            f"Valor cobrado está {format_brl(abs(diferenca_cents))} {sinal} do calculado."
         )
 
     return AtrasoResult(

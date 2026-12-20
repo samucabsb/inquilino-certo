@@ -95,6 +95,10 @@ class AtrasoResult:
     observacoes: tuple[str, ...]
 
 
+class IdempotencyConflictError(ValueError):
+    """Mesma Idempotency-Key reutilizada com payload diferente (HTTP 409)."""
+
+
 @dataclass(frozen=True, slots=True)
 class SimulationRecord:
     id: str
@@ -106,3 +110,4 @@ class SimulationRecord:
     created_at_utc: str
     idempotency_key: str | None
     user_id: str | None = None
+    payload_sha256: str = ""

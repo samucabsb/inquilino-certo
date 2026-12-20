@@ -24,7 +24,12 @@ from inquilino_certo.api.logging_config import configure_logging
 from inquilino_certo.api.routes import router as api_router
 from inquilino_certo.api.schemas import HealthResponse, StatusResponse
 from inquilino_certo.api.vistoria_routes import router as vistoria_router
-from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayConfig
+from inquilino_certo.domain.models import IdempotencyConflictError
+from inquilino_certo.infrastructure.ai_gateway import (
+    AIGateway,
+    AIGatewayConfig,
+    load_verified_prompts,
+)
 from inquilino_certo.infrastructure.auth_repo import AuthRepository
 from inquilino_certo.infrastructure.index_loader import StaticIndexProvider, load_index_snapshot
 from inquilino_certo.infrastructure.legal_rag import load_legal_rag_index
@@ -97,6 +102,7 @@ def create_app(
         auth_repo = AuthRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
         gw_cfg = ai_gateway_config or AIGatewayConfig.from_env(env=app_env)
         ai_gateway = AIGateway(gw_cfg)
+        prompts = load_verified_prompts(Path("prompts/versao_congelada.json"))
         max_vistoria = max(1, int(os.getenv("VISTORIA_MAX_CONCURRENT", "2")))
 
         instance.state.app_env = app_env
@@ -105,6 +111,7 @@ def create_app(
         instance.state.simulation_repo = repo
         instance.state.auth_repo = auth_repo
         instance.state.ai_gateway = ai_gateway
+        instance.state.prompts = prompts
         instance.state.vistoria_semaphore = asyncio.BoundedSemaphore(max_vistoria)
         instance.state.snapshot_version = snapshot.version
         logger.info(
@@ -155,14 +162,14 @@ def create_app(
         response = await call_next(request)
         elapsed_s = time.perf_counter() - started
         duration_ms = round(elapsed_s * 1000, 2)
+        matched_route = request.scope.get("route")
+        route_template = str(getattr(matched_route, "path", "unmatched"))
         HTTP_REQUESTS_TOTAL.labels(
             method=request.method,
-            path=request.url.path,
+            path=route_template,
             status=str(response.status_code),
         ).inc()
-        HTTP_REQUEST_DURATION.labels(method=request.method, path=request.url.path).observe(
-            elapsed_s
-        )
+        HTTP_REQUEST_DURATION.labels(method=request.method, path=route_template).observe(elapsed_s)
         response.headers["X-Request-ID"] = req_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
@@ -199,6 +206,18 @@ def create_app(
             detail="Verifique os campos obrigatórios, datas e valores informados.",
             instance=request.url.path,
             problem_type="urn:inquilino-certo:validation-error",
+        )
+
+    @instance.exception_handler(IdempotencyConflictError)
+    async def idempotency_conflict_handler(
+        request: Request, exc: IdempotencyConflictError
+    ) -> JSONResponse:
+        return _problem_response(
+            status=409,
+            title="Conflito de idempotência",
+            detail=str(exc),
+            instance=request.url.path,
+            problem_type="urn:inquilino-certo:idempotency-conflict",
         )
 
     @instance.exception_handler(ValueError)

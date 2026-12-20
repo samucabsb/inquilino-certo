@@ -122,6 +122,7 @@ class SimulationSummaryDTO(_StrictModel):
 
 class SimulationListResponse(_StrictModel):
     items: list[SimulationSummaryDTO]
+    next_cursor: str | None = None
 
 
 class HealthResponse(_StrictModel):
