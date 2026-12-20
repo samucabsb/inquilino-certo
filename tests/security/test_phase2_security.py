@@ -133,3 +133,27 @@ def test_pdf_upload_rejects_fake_extension_without_magic_bytes(tmp_path: Path) -
             files={"arquivo": ("contrato.pdf", b"#!/bin/sh echo pwned", "application/pdf")},
         )
         assert resp.status_code == 422
+
+
+def test_auth_login_rate_limit_blocks_bruteforce(tmp_path: Path) -> None:
+    from inquilino_certo.api import auth_routes
+
+    auth_routes._auth_attempts.clear()
+    app = create_app(
+        env="local",
+        db_path=tmp_path / "rl.db",
+        snapshot_path=Path("data/indices_snapshot.json"),
+        corpus_path=Path("data/legal_corpus.json"),
+        static_web_dir=tmp_path / "no_static",
+        ai_gateway_config=_stub_cfg(),
+    )
+    with TestClient(app) as client:
+        statuses = [
+            client.post(
+                "/api/v1/auth/login",
+                json={"email": "nobody@exemplo.com", "password": "WrongPassword!"},
+            ).status_code
+            for _ in range(16)
+        ]
+    auth_routes._auth_attempts.clear()
+    assert 429 in statuses

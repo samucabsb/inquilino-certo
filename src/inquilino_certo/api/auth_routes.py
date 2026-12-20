@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import time
+from collections import defaultdict, deque
+
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -9,7 +12,24 @@ from inquilino_certo.application.ports import SimulationRepository
 from inquilino_certo.infrastructure.auth_repo import AuthRepository, AuthUser
 
 SESSION_COOKIE_NAME = "ic_session"
+_AUTH_RATE_WINDOW_S = 60.0
+_AUTH_RATE_LIMIT = 15
+_auth_attempts: dict[str, deque[float]] = defaultdict(deque)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+def _check_auth_rate_limit(request: Request) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    bucket = _auth_attempts[client_ip]
+    while bucket and now - bucket[0] > _AUTH_RATE_WINDOW_S:
+        bucket.popleft()
+    if len(bucket) >= _AUTH_RATE_LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail="Muitas tentativas de autenticação. Aguarde 1 minuto.",
+        )
+    bucket.append(now)
 
 
 class _StrictAuthModel(BaseModel):
@@ -46,6 +66,7 @@ async def register(
     request: Request,
     response: Response,
 ) -> AuthUserResponse:
+    _check_auth_rate_limit(request)
     auth = _auth_repo(request)
     user = auth.create_user(email=payload.email, password=payload.password)
     token = auth.create_session(user_id=user.id)
@@ -67,6 +88,7 @@ async def login(
     request: Request,
     response: Response,
 ) -> AuthUserResponse:
+    _check_auth_rate_limit(request)
     auth = _auth_repo(request)
     user = auth.authenticate(email=payload.email, password=payload.password)
     if user is None:

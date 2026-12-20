@@ -22,7 +22,11 @@ from inquilino_certo.domain.vistoria import (
     render_vistoria_markdown,
 )
 from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayError, load_prompt
-from inquilino_certo.infrastructure.image_sanitizer import InvalidImageError, sanitize_image_bytes
+from inquilino_certo.infrastructure.image_sanitizer import (
+    MAX_IMAGE_BYTES,
+    InvalidImageError,
+    sanitize_image_bytes,
+)
 from inquilino_certo.infrastructure.metrics import (
     VISTORIA_IMAGES_SANITIZED_TOTAL,
     VISTORIA_SEMAPHORE_REJECTED_TOTAL,
@@ -119,8 +123,8 @@ async def comparar_vistoria(request: Request) -> Response:
                 ambientes[idx] if idx < len(ambientes) and ambientes[idx] else f"Ambiente {idx + 1}"
             )
             obs = observacoes_usuario[idx] if idx < len(observacoes_usuario) else ""
-            raw_ent = await ent_file.read()
-            raw_sai = await sai_file.read()
+            raw_ent = await ent_file.read(MAX_IMAGE_BYTES + 1)
+            raw_sai = await sai_file.read(MAX_IMAGE_BYTES + 1)
             try:
                 san_ent = sanitize_image_bytes(raw_ent)
                 san_sai = sanitize_image_bytes(raw_sai)

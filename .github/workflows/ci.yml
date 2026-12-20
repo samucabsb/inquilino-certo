@@ -84,14 +84,17 @@ jobs:
       - name: Auditoria de dependências Python (pip-audit)
         run: uv run --with pip-audit pip-audit
 
-      - name: Limite de tamanho de arquivo (<= 1 MB)
+      - name: Limite de tamanho de arquivo rastreado (<= 1 MB)
         run: |
-          oversized=$(find . -path ./.git -prune -o -type f -size +1024k -print)
-          if [ -n "$oversized" ]; then
-            echo "Arquivos acima de 1 MB encontrados:"
-            echo "$oversized"
-            exit 1
-          fi
+          fail=0
+          while IFS= read -r -d '' f; do
+            size=$(wc -c < "$f")
+            if [ "$size" -gt 1048576 ]; then
+              echo "Arquivo acima de 1 MB: $f ($size bytes)"
+              fail=1
+            fi
+          done < <(git ls-files -z)
+          exit "$fail"
 
   frontend:
     name: Frontend (React / TypeScript)
@@ -130,3 +133,44 @@ jobs:
 
       - name: Auditoria de dependências (runtime)
         run: npm audit --omit=dev --audit-level=high
+
+  e2e-a11y:
+    name: QA Contínuo (Playwright + axe-core WCAG 2.2 AA)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Instalar runtime Python + dependências web
+        run: |
+          uv sync --frozen --no-dev
+          npm --prefix apps/web ci
+          npm --prefix apps/web run build
+          npm --prefix apps/web exec playwright install --with-deps chromium
+
+      - name: Subir API + SPA (stub LLM) e rodar Playwright + axe-core
+        env:
+          APP_ENV: "production"
+          LLM_PROVIDER: "stub"
+          SQLITE_DB_PATH: "/tmp/e2e.db"
+          STATIC_WEB_DIR: "apps/web/dist"
+          HF_HUB_OFFLINE: "1"
+        run: |
+          uv run --no-sync uvicorn inquilino_certo.api.app:app --host 127.0.0.1 --port 8000 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health/ready >/dev/null; then break; fi
+            sleep 0.5
+          done
+          npm --prefix apps/web run test:e2e

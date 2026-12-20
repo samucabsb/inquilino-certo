@@ -24,6 +24,7 @@ from inquilino_certo.infrastructure.ai_gateway import AIGateway, AIGatewayError,
 from inquilino_certo.infrastructure.legal_rag import LegalRagIndex
 from inquilino_certo.infrastructure.metrics import AI_GUARDRAIL_BLOCKS_TOTAL
 from inquilino_certo.infrastructure.pdf_extractor import (
+    MAX_PDF_BYTES,
     InvalidPdfError,
     extract_text_from_pdf_bytes,
 )
@@ -136,7 +137,7 @@ async def extrair_contrato(
 ) -> ExtractContractResponse:
     raw_text = ""
     if arquivo is not None and arquivo.filename:
-        file_bytes = await arquivo.read()
+        file_bytes = await arquivo.read(MAX_PDF_BYTES + 1)
         try:
             raw_text = extract_text_from_pdf_bytes(file_bytes)
         except InvalidPdfError as exc:

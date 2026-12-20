@@ -1,0 +1,38 @@
+# Configuração de deploy PaaS gerenciado — Fly.io (1 container non-root)
+# Antes de publicar: flyctl auth login && flyctl deploy
+app = "inquilino-certo"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  LLM_PROVIDER = "stub"
+  SQLITE_DB_PATH = "/data/inquilino_certo.db"
+  INDICES_SNAPSHOT_PATH = "/app/data/indices_snapshot.json"
+  LEGAL_CORPUS_PATH = "/app/data/legal_corpus.json"
+  STATIC_WEB_DIR = "/app/static"
+  CORS_ORIGINS = "https://inquilino-certo.fly.dev"
+
+[mounts]
+  source = "ic_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health/ready"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
