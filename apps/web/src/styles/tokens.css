@@ -110,12 +110,13 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  transition: background 0.18s ease, color 0.18s ease;
 }
 
 /* Workspace App Shell */
 .workspace-shell {
   min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
   display: grid;
   grid-template-columns: 1fr;
 }
