@@ -1,0 +1,50 @@
+.git
+.github
+.venv
+.agents
+.claude
+__pycache__
+*.py[cod]
+*.tsbuildinfo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Node local
+node_modules
+**/node_modules
+apps/web/dist
+playwright-report
+test-results
+
+# Segredos e bancos locais
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# Tudo que NÃO é runtime
+tests/
+eval/
+evals/
+docs/
+notebooks/
+scripts/
+output/
+benchmarks/
+specs/
+
+# Binários e arquivos pesados
+*.pdf
+*.mp4
+*.webm
+*.wav
+*.zip
+*.tar.gz
+*.csv.gz
+*.parquet
+data/raw/
+data/staging/

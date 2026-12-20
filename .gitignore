@@ -1,0 +1,55 @@
+# .gitignore — Inquilino Certo (Python + Node/TS + Segurança + Anti-Bloat)
+
+# Segredos & ambiente local (NUNCA commite .env real!)
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / TypeScript / Web
+node_modules/
+apps/web/dist/
+dist/
+build/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Bancos locais, artefatos e temporários
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.log
+output/
+tmp/
+
+# Dados/mídia pesados
+data/raw/
+data/staging/
+*.parquet
+*.pkl
+*.joblib
+*.onnx
+*.pt
+*.pth
+*.zip
+*.mp4
+*.webm
+*.wav
+
+# OS / IDE
+.DS_Store
+Thumbs.db

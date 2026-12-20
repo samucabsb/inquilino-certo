@@ -1,0 +1,100 @@
+# CI Inquilino Certo (T2) — Actions pinadas por SHA completo (supply-chain hardening).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Python / uv)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências travadas
+        run: uv sync --frozen --group dev
+
+      - name: Ruff (lint + dead code + anti-except-pass)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Mypy (strict no repositório inteiro)
+        run: uv run mypy .
+
+      - name: Fitness function de arquitetura (import-linter)
+        run: uv run lint-imports
+
+      - name: Testes (TDD — estritamente offline)
+        env:
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+        run: uv run pytest --cov=inquilino_certo --cov-report=term-missing
+
+      - name: Smoke check de imports sem dev-deps
+        run: uv run --frozen --no-dev python -c "import inquilino_certo.api.app as m; assert m.app is not None"
+
+      - name: Validar contrato OpenAPI versionado
+        run: |
+          uv run python scripts/export_openapi.py
+          git diff --exit-code openapi.json
+
+      - name: Auditoria de dependências Python (pip-audit)
+        run: uv run --with pip-audit pip-audit
+
+      - name: Limite de tamanho de arquivo (<= 1 MB)
+        run: |
+          oversized=$(find . -path ./.git -prune -o -type f -size +1024k -print)
+          if [ -n "$oversized" ]; then
+            echo "Arquivos acima de 1 MB encontrados:"
+            echo "$oversized"
+            exit 1
+          fi
+
+  frontend:
+    name: Frontend (React / TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Instalar dependências travadas
+        run: npm ci
+
+      - name: Validar tipos TS gerados do OpenAPI
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+
+      - name: Typecheck (strict)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes unitários e acessibilidade (Vitest)
+        run: npm test
+
+      - name: Build de produção
+        run: npm run build
+
+      - name: Auditoria de dependências (runtime)
+        run: npm audit --omit=dev --audit-level=high

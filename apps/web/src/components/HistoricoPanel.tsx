@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, fetchSimulacoes, type SimulationListResponse } from "../api/client";
+import { formatDateTimeBr } from "../utils/format";
+
+interface HistoricoPanelProps {
+  refreshKey: number;
+  onStartCalculation: () => void;
+}
+
+const KIND_LABELS: Record<string, string> = {
+  reajuste: "Reajuste",
+  multa_rescisao: "Multa de rescisão",
+  atraso: "Atraso",
+};
+
+export function HistoricoPanel({ refreshKey, onStartCalculation }: HistoricoPanelProps) {
+  const [status, setStatus] = useState<"loading" | "error" | "success">("loading");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [data, setData] = useState<SimulationListResponse["items"]>([]);
+
+  const carregar = useCallback(async () => {
+    setStatus("loading");
+    setErrorMsg(null);
+    try {
+      const resp = await fetchSimulacoes(20);
+      setData(resp.items);
+      setStatus("success");
+    } catch (err) {
+      setStatus("error");
+      setErrorMsg(
+        err instanceof ApiError ? err.message : "Erro ao carregar histórico de simulações.",
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar, refreshKey]);
+
+  return (
+    <div className="panel">
+      <div>
+        <h2 className="panel-title">Histórico recente</h2>
+        <p className="panel-desc">
+          Simulações anônimas salvas localmente no SQLite (modo WAL) nesta instância.
+        </p>
+      </div>
+
+      {status === "loading" && (
+        <div className="state-box" role="status">
+          <strong>Carregando simulações...</strong>
+          <span>Buscando registros recentes.</span>
+        </div>
+      )}
+
+      {status === "error" && errorMsg && (
+        <div className="state-box state-error" role="alert">
+          <strong>Não foi possível carregar o histórico.</strong>
+          <span>{errorMsg}</span>
+          <button type="button" className="btn-secondary" onClick={() => void carregar()}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
+      {status === "success" && data.length === 0 && (
+        <div className="state-box" role="status">
+          <strong>Nenhuma simulação salva ainda.</strong>
+          <span>Faça sua primeira conferência de reajuste, multa ou atraso.</span>
+          <button type="button" className="btn-primary" onClick={onStartCalculation}>
+            Simular reajuste agora
+          </button>
+        </div>
+      )}
+
+      {status === "success" && data.length > 0 && (
+        <ul className="history-list">
+          {data.map((item) => (
+            <li key={item.id} className="history-item">
+              <div>
+                <strong>{KIND_LABELS[item.kind] ?? item.kind}</strong>
+                <div>{item.summary}</div>
+                <div className="field-hint">{formatDateTimeBr(item.created_at_utc)}</div>
+              </div>
+              <span className="tier-pill">{item.veredito}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

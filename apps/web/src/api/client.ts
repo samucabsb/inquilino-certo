@@ -1,0 +1,118 @@
+import type { components } from "./schema";
+
+export type IndexInfoResponse = components["schemas"]["IndexInfoResponse"];
+export type ReajusteRequest = components["schemas"]["ReajusteRequest"];
+export type ReajusteResponse = components["schemas"]["ReajusteResponse"];
+export type MultaRescisaoRequest = components["schemas"]["MultaRescisaoRequest"];
+export type MultaRescisaoResponse = components["schemas"]["MultaRescisaoResponse"];
+export type AtrasoRequest = components["schemas"]["AtrasoRequest"];
+export type AtrasoResponse = components["schemas"]["AtrasoResponse"];
+export type SimulationListResponse = components["schemas"]["SimulationListResponse"];
+export type Verdict = components["schemas"]["Verdict"];
+
+export interface ProblemDetails {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  instance?: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+const REQUEST_TIMEOUT_MS = 10_000;
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...init?.headers,
+      },
+    });
+
+    if (!response.ok) {
+      let detail = "Não foi possível concluir a solicitação. Tente novamente.";
+      try {
+        const problem = (await response.json()) as ProblemDetails;
+        if (problem.detail) detail = problem.detail;
+      } catch {
+        // Mantém mensagem amigável padrão
+      }
+      throw new ApiError(detail, response.status);
+    }
+
+    return (await response.json()) as T;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError("A consulta demorou demais. Verifique a conexão e tente novamente.", 408);
+    }
+    throw new ApiError(
+      "Sem conexão com o servidor. Confira se a API está ativa e tente novamente.",
+      0,
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function fetchIndices(): Promise<IndexInfoResponse> {
+  return requestJson<IndexInfoResponse>("/api/v1/indices");
+}
+
+export function calcularReajusteApi(
+  payload: ReajusteRequest,
+  idempotencyKey?: string,
+): Promise<ReajusteResponse> {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  return requestJson<ReajusteResponse>("/api/v1/calculos/reajuste", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function calcularMultaRescisaoApi(
+  payload: MultaRescisaoRequest,
+  idempotencyKey?: string,
+): Promise<MultaRescisaoResponse> {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  return requestJson<MultaRescisaoResponse>("/api/v1/calculos/multa-rescisao", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function calcularAtrasoApi(
+  payload: AtrasoRequest,
+  idempotencyKey?: string,
+): Promise<AtrasoResponse> {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  return requestJson<AtrasoResponse>("/api/v1/calculos/atraso", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchSimulacoes(limit = 20): Promise<SimulationListResponse> {
+  return requestJson<SimulationListResponse>(`/api/v1/simulacoes?limit=${limit}`);
+}
