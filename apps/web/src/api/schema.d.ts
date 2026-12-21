@@ -562,6 +562,16 @@ export interface components {
             corpus_version: string;
             /** Corpus Sha256 */
             corpus_sha256: string;
+            /**
+             * Modo Busca
+             * @default hybrid
+             */
+            modo_busca: string;
+            /**
+             * Embedder Usado
+             * @default hash-ngram-v1
+             */
+            embedder_usado: string;
             /** Resultados */
             resultados: components["schemas"]["LegalArticleDTO"][];
         };
@@ -1065,6 +1075,7 @@ export interface operations {
             query: {
                 q: string;
                 top_k?: number;
+                mode?: "hybrid" | "bm25" | "dense";
             };
             header?: never;
             path?: never;
