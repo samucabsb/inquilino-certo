@@ -36,15 +36,21 @@ test-results/
 output/
 tmp/
 
-# Dados/mídia pesados
+# Dados/mídia pesados & artefatos ML (use DVC, Object Storage ou GitHub Releases)
 data/raw/
 data/staging/
+.dvc/cache/
+mlruns/
+mlartifacts/
 *.parquet
+*.csv.gz
 *.pkl
 *.joblib
 *.onnx
 *.pt
 *.pth
+*.safetensors
+*.gguf
 *.zip
 *.mp4
 *.webm
