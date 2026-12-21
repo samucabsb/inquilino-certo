@@ -28,6 +28,16 @@ _RENT_RE = re.compile(
 _MULTA_RE = re.compile(r"multa[^\d]{0,30}(\d+(?:[.,]\d+)?)\s*(?:alugu|meses|vezes)", re.I)
 _PRAZO_RE = re.compile(r"prazo[^\d]{0,25}(\d{1,3})\s*meses", re.I)
 _DATE_BR_RE = re.compile(r"\b(\d{2})/(\d{2})/(\d{4})\b")
+_CAUCAO_MESES_RE = re.compile(r"cau[çc][ãa]o[^\d\n.;]{0,35}(\d+)\s*(?:meses|alugu)", re.I)
+
+FORBIDDEN_PROMISE_PATTERNS = (
+    re.compile(r"\bcausa\s+ganha\b", re.I),
+    re.compile(r"\bvoc[êe]\s+vai\s+ganhar\b", re.I),
+    re.compile(r"\bvit[óo]ria\s+garantida\b", re.I),
+    re.compile(r"\bganho\s+garantido\b", re.I),
+    re.compile(r"\ba[çc][ãa]o\s+certa\b", re.I),
+    re.compile(r"\bsucesso\s+garantido\b", re.I),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +126,66 @@ def _has_affirmative_dupla_garantia(text: str) -> bool:
     return not _sentence_is_negated(text, "fiador") and (
         not _sentence_is_negated(text, "caução") or not _sentence_is_negated(text, "caucao")
     )
+
+
+def detect_caucao_excessiva(text: str) -> int | None:
+    """Retorna número de meses/aluguéis (> 3) se houver caução afirmativa acima do art. 38."""
+    if _sentence_is_negated(text, "caução") and _sentence_is_negated(text, "caucao"):
+        return None
+    for sentence in re.split(r"[.;\n]+", text):
+        if _NEGATION_RE.search(sentence):
+            continue
+        match = _CAUCAO_MESES_RE.search(sentence)
+        if match:
+            months = int(match.group(1))
+            if months > 3:
+                return months
+    return None
+
+
+def enforce_neutral_language(text: str) -> tuple[str, bool]:
+    """Bloqueia promessas de causa ganha e preserva redação neutra."""
+    if any(pattern.search(text) for pattern in FORBIDDEN_PROMISE_PATTERNS):
+        return (
+            "Trecho ajustado para manter linguagem neutra: a análise é apenas informativa, "
+            "não garante resultado judicial e não substitui orientação de advogado.",
+            True,
+        )
+    return text, False
+
+
+def build_deterministic_draft_notice(
+    achados: tuple[AuditFinding, ...],
+    evidencias: tuple[LegalArticle, ...],
+) -> str:
+    """Gera rascunho neutro e revisável de solicitação de esclarecimento extrajudicial."""
+    divergencias = [a for a in achados if a.veredito == Verdict.DIVERGE]
+    linhas = [
+        "Prezado(a) responsável pela locação,",
+        "",
+        "Solicito, de forma amigável e para fins de revisão contratual antes de eventual "
+        "assinatura ou ajuste, esclarecimentos sobre os pontos objetivos abaixo:",
+        "",
+    ]
+    for idx, achado in enumerate(divergencias, start=1):
+        ref = f" ({achado.citacao_sugerida})" if achado.citacao_sugerida else ""
+        linhas.append(f"{idx}. {achado.tema}: {achado.detalhe}{ref}")
+    if evidencias:
+        cits = ", ".join(ev.citacao for ev in evidencias[:3])
+        linhas.extend(["", f"Referências legais para conferência mútua: {cits}."])
+    linhas.extend(
+        [
+            "",
+            "Fico à disposição para conversarmos sobre eventual adequação consensual.",
+            "",
+            "Atenciosamente,",
+            "[Seu nome — revise e adapte este rascunho antes de enviar]",
+            "",
+            "Nota: minuta informativa gerada automaticamente; não substitui orientação "
+            "jurídica profissional.",
+        ]
+    )
+    return "\n".join(linhas)
 
 
 def _parse_br_amount_cents(raw: str) -> int | None:
@@ -274,6 +344,21 @@ def audit_contract_deterministic(
                     "uma modalidade de garantia no mesmo contrato."
                 ),
                 citacao_sugerida="Lei nº 8.245/1991, art. 37",
+            )
+        )
+
+    caucao_meses = detect_caucao_excessiva(clausulas_texto)
+    if caucao_meses is not None:
+        queries.append("caucao dinheiro tres meses aluguel")
+        achados.append(
+            AuditFinding(
+                tema="Limite de caução",
+                veredito=Verdict.DIVERGE,
+                detalhe=(
+                    f"Caução informada de {caucao_meses} meses/aluguéis supera o limite legal "
+                    "de 3 meses previsto no art. 38, § 2º, da Lei nº 8.245/1991."
+                ),
+                citacao_sugerida="Lei nº 8.245/1991, art. 38",
             )
         )
 

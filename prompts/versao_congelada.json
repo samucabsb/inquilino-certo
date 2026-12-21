@@ -1,5 +1,5 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "default_local_provider": "ollama",
   "default_local_model": "qwen2.5vl:3b",
   "default_vision_model": "qwen2.5vl:3b",
@@ -20,6 +20,11 @@
       "file": "prompts/vistoria_comparar.md",
       "version": "1.0",
       "sha256": "68760ca2d69423b2c5e463dd2d71dc6da44a268ac52c36ff626680ac323825c2"
+    },
+    "redator_minuta": {
+      "file": "prompts/redator_minuta.md",
+      "version": "1.0",
+      "sha256": "0c0d617b703cbe95f6446ea4d5b4e4a76f357e28379b382d5346619ff09c4c0a"
     }
   }
 }
