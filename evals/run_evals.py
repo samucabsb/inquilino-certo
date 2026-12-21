@@ -51,7 +51,7 @@ def _check_citation_allowlist() -> bool:
 
 
 def main() -> int:
-    raw = GOLDEN_PATH.read_bytes()
+    raw = GOLDEN_PATH.read_bytes().replace(b"\r\n", b"\n")
     actual_sha = hashlib.sha256(raw).hexdigest()
     lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
     expected_sha = lock["golden_dataset_sha256"]
