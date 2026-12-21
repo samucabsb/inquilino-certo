@@ -281,6 +281,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentStepDTO */
+        AgentStepDTO: {
+            /** Agente */
+            agente: string;
+            /** Status */
+            status: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+            /** Nota */
+            nota: string;
+        };
         /** AtrasoRequest */
         AtrasoRequest: {
             /** Valor Original Cents */
@@ -369,6 +384,16 @@ export interface components {
             resumo_ia: string | null;
             /** Citacoes Validadas Ids */
             citacoes_validadas_ids: string[];
+            /**
+             * Citacoes Bloqueadas
+             * @default 0
+             */
+            citacoes_bloqueadas: number;
+            /** Minuta Notificacao */
+            minuta_notificacao?: string | null;
+            triagem_risco?: components["schemas"]["TriagemRiscoDTO"] | null;
+            /** Steps */
+            steps?: components["schemas"]["AgentStepDTO"][];
             /** Provider Usado */
             provider_usado: string;
             /** Prompt Injection Detectado */
@@ -665,6 +690,15 @@ export interface components {
             commit_sha: string;
             /** Snapshot Version */
             snapshot_version: string;
+        };
+        /** TriagemRiscoDTO */
+        TriagemRiscoDTO: {
+            /** Tema */
+            tema: string;
+            /** Confianca */
+            confianca: number;
+            /** Origem */
+            origem: string;
         };
         /** ValidationError */
         ValidationError: {

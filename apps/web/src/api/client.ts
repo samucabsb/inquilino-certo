@@ -36,6 +36,7 @@ export class ApiError extends Error {
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const EXTRACT_TIMEOUT_MS = 25_000;
+// Alinhado com AUDIT_GRAPH_TIMEOUT_SECONDS=50.0 (+5s margem de rede)
 const AUDIT_TIMEOUT_MS = 55_000;
 const VISTORIA_TIMEOUT_MS = 105_000;
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
@@ -84,6 +85,21 @@ class AuditFindingDTO(_StrictAuditModel):
     citacao_sugerida: str | None
 
 
+class AgentStepDTO(_StrictAuditModel):
+    agente: str
+    status: str
+    duration_ms: float
+    tokens_in: int
+    tokens_out: int
+    nota: str
+
+
+class TriagemRiscoDTO(_StrictAuditModel):
+    tema: str
+    confianca: float
+    origem: str
+
+
 class AuditContractResponse(_StrictAuditModel):
     simulacao_id: str
     veredito: Verdict
@@ -91,6 +107,10 @@ class AuditContractResponse(_StrictAuditModel):
     evidencias_legais: list[LegalArticleDTO]
     resumo_ia: str | None
     citacoes_validadas_ids: list[str]
+    citacoes_bloqueadas: int = 0
+    minuta_notificacao: str | None = None
+    triagem_risco: TriagemRiscoDTO | None = None
+    steps: list[AgentStepDTO] = Field(default_factory=list)
     provider_usado: str
     prompt_injection_detectado: bool
     pii_mascarados: int
@@ -199,38 +219,32 @@ async def auditar_contrato(
     gateway: AIGateway = request.app.state.ai_gateway
     repo: SimulationRepository = request.app.state.simulation_repo
     sys_prompt, prompt_sha = request.app.state.prompts["auditar_contrato"]
+    draft_prompt, draft_prompt_sha = request.app.state.prompts["redator_minuta"]
+    global_timeout_s = float(os.getenv("AUDIT_GRAPH_TIMEOUT_SECONDS", "50.0"))
     user = get_optional_user(request)
 
-    (
-        sim_id,
-        overall,
-        achados,
-        evidencias,
-        resumo_ia,
-        citacoes_validadas_ids,
-        provider_usado,
-        injection,
-        pii_count,
-        observacoes,
-    ) = await executar_auditoria_contrato(
+    sim_id, out = await executar_auditoria_contrato(
         rag=_rag(request),
         gateway=gateway,
         repo=repo,
         sys_prompt=sys_prompt,
         prompt_sha=prompt_sha,
+        draft_prompt=draft_prompt,
+        draft_prompt_sha=draft_prompt_sha,
         aluguel_cents=payload.aluguel_cents,
         indice=payload.indice,
         multa_base_alugueis=multa_dec,
         prazo_meses=payload.prazo_meses,
         clausulas_texto=payload.clausulas_texto,
         user_id=user.id if user is not None else None,
+        global_timeout_s=global_timeout_s,
     )
-    if injection:
+    if out.prompt_injection_detectado:
         AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="prompt_injection").inc()
 
     return AuditContractResponse(
         simulacao_id=sim_id,
-        veredito=overall,
+        veredito=out.veredito,
         achados=[
             AuditFindingDTO(
                 tema=a.tema,
@@ -238,7 +252,7 @@ async def auditar_contrato(
                 detalhe=a.detalhe,
                 citacao_sugerida=a.citacao_sugerida,
             )
-            for a in achados
+            for a in out.achados
         ],
         evidencias_legais=[
             LegalArticleDTO(
@@ -249,12 +263,30 @@ async def auditar_contrato(
                 url=a.url,
                 texto=a.texto,
             )
-            for a in evidencias
+            for a in out.evidencias
         ],
-        resumo_ia=resumo_ia,
-        citacoes_validadas_ids=citacoes_validadas_ids,
-        provider_usado=provider_usado,
-        prompt_injection_detectado=injection,
-        pii_mascarados=pii_count,
-        observacoes=observacoes,
+        resumo_ia=out.resumo_ia,
+        citacoes_validadas_ids=out.citacoes_validadas_ids,
+        citacoes_bloqueadas=out.citacoes_bloqueadas,
+        minuta_notificacao=out.minuta_notificacao,
+        triagem_risco=TriagemRiscoDTO(
+            tema=out.triagem_risco.tema,
+            confianca=out.triagem_risco.confianca,
+            origem=out.triagem_risco.origem,
+        ),
+        steps=[
+            AgentStepDTO(
+                agente=s.agente,
+                status=s.status,
+                duration_ms=s.duration_ms,
+                tokens_in=s.tokens_in,
+                tokens_out=s.tokens_out,
+                nota=s.nota,
+            )
+            for s in out.steps
+        ],
+        provider_usado=out.provider_usado,
+        prompt_injection_detectado=out.prompt_injection_detectado,
+        pii_mascarados=out.pii_mascarados,
+        observacoes=out.observacoes,
     )

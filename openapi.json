@@ -636,6 +636,45 @@
   },
   "components": {
     "schemas": {
+      "AgentStepDTO": {
+        "properties": {
+          "agente": {
+            "type": "string",
+            "title": "Agente"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "duration_ms": {
+            "type": "number",
+            "title": "Duration Ms"
+          },
+          "tokens_in": {
+            "type": "integer",
+            "title": "Tokens In"
+          },
+          "tokens_out": {
+            "type": "integer",
+            "title": "Tokens Out"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agente",
+          "status",
+          "duration_ms",
+          "tokens_in",
+          "tokens_out",
+          "nota"
+        ],
+        "title": "AgentStepDTO"
+      },
       "AtrasoRequest": {
         "properties": {
           "valor_original_cents": {
@@ -921,6 +960,39 @@
             },
             "type": "array",
             "title": "Citacoes Validadas Ids"
+          },
+          "citacoes_bloqueadas": {
+            "type": "integer",
+            "title": "Citacoes Bloqueadas",
+            "default": 0
+          },
+          "minuta_notificacao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minuta Notificacao"
+          },
+          "triagem_risco": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriagemRiscoDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AgentStepDTO"
+            },
+            "type": "array",
+            "title": "Steps"
           },
           "provider_usado": {
             "type": "string",
@@ -1798,6 +1870,30 @@
           "snapshot_version"
         ],
         "title": "StatusResponse"
+      },
+      "TriagemRiscoDTO": {
+        "properties": {
+          "tema": {
+            "type": "string",
+            "title": "Tema"
+          },
+          "confianca": {
+            "type": "number",
+            "title": "Confianca"
+          },
+          "origem": {
+            "type": "string",
+            "title": "Origem"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tema",
+          "confianca",
+          "origem"
+        ],
+        "title": "TriagemRiscoDTO"
       },
       "ValidationError": {
         "properties": {
