@@ -118,3 +118,7 @@ forbidden_modules = [
   "uvicorn",
   "httpx",
 ]
+
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*"]
+ignore_missing_imports = true

@@ -11,6 +11,7 @@ from inquilino_certo.application.audit_graph import (
     AIGatewayPort,
     AuditGraphInput,
     AuditGraphOutput,
+    ClauseRiskClassifierPort,
     LegalRagPort,
     run_audit_graph,
 )
@@ -38,6 +39,7 @@ async def executar_auditoria_contrato(
     prazo_meses: int | None,
     clausulas_texto: str,
     user_id: str | None,
+    classifier: ClauseRiskClassifierPort | None = None,
     global_timeout_s: float = 50.0,
 ) -> tuple[str, AuditGraphOutput]:
     out = await run_audit_graph(
@@ -54,6 +56,7 @@ async def executar_auditoria_contrato(
         prompt_sha=prompt_sha,
         draft_prompt=draft_prompt,
         draft_prompt_sha=draft_prompt_sha,
+        classifier=classifier,
         global_timeout_s=global_timeout_s,
     )
 

@@ -218,6 +218,7 @@ async def auditar_contrato(
 
     gateway: AIGateway = request.app.state.ai_gateway
     repo: SimulationRepository = request.app.state.simulation_repo
+    classifier = getattr(request.app.state, "clause_classifier", None)
     sys_prompt, prompt_sha = request.app.state.prompts["auditar_contrato"]
     draft_prompt, draft_prompt_sha = request.app.state.prompts["redator_minuta"]
     global_timeout_s = float(os.getenv("AUDIT_GRAPH_TIMEOUT_SECONDS", "50.0"))
@@ -237,6 +238,7 @@ async def auditar_contrato(
         prazo_meses=payload.prazo_meses,
         clausulas_texto=payload.clausulas_texto,
         user_id=user.id if user is not None else None,
+        classifier=classifier,
         global_timeout_s=global_timeout_s,
     )
     if out.prompt_injection_detectado:
