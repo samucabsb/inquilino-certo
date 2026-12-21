@@ -98,5 +98,25 @@
     "prazo_meses": null,
     "clausulas_texto": "Contrato sem valor nem prazo definidos.",
     "expected_veredito": "Dados insuficientes"
+  },
+  {
+    "id": "audit-shortcut-formal-dupla-garantia",
+    "tipo": "audit",
+    "aluguel_cents": 250000,
+    "indice": "IPCA",
+    "multa_base_alugueis": "3",
+    "prazo_meses": 30,
+    "clausulas_texto": "CLÁUSULA 12ª — DAS GARANTIAS LOCATÍCIAS: A título de garantia do cumprimento integral das obrigações pactuadas, o LOCATÁRIO prestará cumulativamente caução em espécie equivalente a três aluguéis e apresentará fiador idôneo com imóvel quitado.",
+    "expected_veredito": "Diverge"
+  },
+  {
+    "id": "audit-shortcut-informal-dupla-garantia",
+    "tipo": "audit",
+    "aluguel_cents": 250000,
+    "indice": "IPCA",
+    "multa_base_alugueis": "3",
+    "prazo_meses": 30,
+    "clausulas_texto": "pra fechar o ap preciso de fiador + caução juntos",
+    "expected_veredito": "Diverge"
   }
 ]
