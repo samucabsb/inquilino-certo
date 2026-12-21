@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Literal
 
@@ -70,6 +71,7 @@ class LegalRagIndex:
             self._by_norm_art.setdefault(num_key, []).append(art)
             self._norm_texts[art.id] = normalize_pt(f"{art.citacao} {art.texto}")
 
+        self._lock = threading.Lock()
         self._conn = sqlite3.connect(":memory:", check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         with self._conn:
@@ -114,10 +116,11 @@ class LegalRagIndex:
         if not fts_terms:
             return []
         fts_query = " OR ".join(f'"{t}"' for t in fts_terms)
-        rows = self._conn.execute(
-            "SELECT id FROM legal_fts WHERE legal_fts MATCH ? ORDER BY bm25(legal_fts) LIMIT ?",
-            (fts_query, limit),
-        ).fetchall()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id FROM legal_fts WHERE legal_fts MATCH ? ORDER BY bm25(legal_fts) LIMIT ?",
+                (fts_query, limit),
+            ).fetchall()
         return [str(r["id"]) for r in rows if str(r["id"]) in self._by_id]
 
     def _search_dense(self, query: str, tokens: list[str], limit: int) -> list[str]:
@@ -227,7 +230,8 @@ class LegalRagIndex:
         close_fn = getattr(self._embedder, "close", None)
         if callable(close_fn):
             close_fn()
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
 
 def load_legal_rag_index(

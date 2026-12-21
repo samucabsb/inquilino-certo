@@ -1,0 +1,11 @@
+[project]
+name = "inquilino-certo-evals"
+version = "0.1.0"
+description = "Ambiente isolado de treino do classificador clássico e evals (sem inflar imagem Docker)."
+requires-python = ">=3.12,<3.15"
+dependencies = [
+  "httpx>=0.28,<1.0",
+  "numpy>=2.0,<3.0",
+  "pytest>=8.3,<10.0",
+  "scikit-learn>=1.5,<2.0",
+]

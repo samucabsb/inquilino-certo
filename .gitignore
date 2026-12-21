@@ -24,6 +24,9 @@ build/
 playwright-report/
 test-results/
 
+# Relatórios históricos de evals (preservados como artefatos no CI)
+evals/reports/
+
 # Bancos locais, artefatos e temporários
 *.db
 *.db-wal

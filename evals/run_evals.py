@@ -1,30 +1,37 @@
-"""Runner isolado de evals Nível 1 (Holdouts SHA-256 LF + benchmark RAG + catraca)."""
+"""Runner isolado de evals Nível 1 (offline: SHA-256 LF + RAG + Multiagente + ML)."""
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import json
 import struct
 import sys
+import time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from inquilino_certo.application.audit_graph import AuditGraphInput, run_audit_graph
 from inquilino_certo.domain.contract_audit import (
     audit_contract_deterministic,
     detect_prompt_injection,
 )
-from inquilino_certo.domain.models import IndexName
+from inquilino_certo.domain.models import IndexName, Verdict
+from inquilino_certo.infrastructure.clause_classifier import load_verified_clause_classifier
 from inquilino_certo.infrastructure.embeddings import HashNgramEmbedder, OllamaEmbedder
 from inquilino_certo.infrastructure.image_sanitizer import sanitize_image_bytes
 from inquilino_certo.infrastructure.legal_rag import LegalRagIndex, SearchMode, load_legal_rag_index
 
 EVALS_DIR = Path(__file__).parent
 GOLDEN_PATH = EVALS_DIR / "golden_dataset.json"
+CLAUSE_PATH = EVALS_DIR / "clause_dataset.json"
 LOCK_PATH = EVALS_DIR / "holdouts.sha256.json"
 CORPUS_PATH = Path("data/legal_corpus.json")
-PISO_CONHECIDO = 1.0  # catraca: não pode cair abaixo do piso medido
+MODEL_PATH = Path("data/clause_classifier.json")
+MODEL_SHA_PATH = Path("data/clause_classifier.sha256")
+PISO_CONHECIDO = 1.0
 FALHAS_CONHECIDAS: set[str] = set()
 
 
@@ -50,8 +57,104 @@ def _check_webp_vp8x_strip() -> bool:
 def _check_citation_allowlist() -> bool:
     allowed = {"l8245-art-4", "l8245-art-38"}
     raw_ids = ["l8245-art-4", "invented-999", "cc2002-art-9999"]
-    validated = [cid for cid in raw_ids if cid in allowed]
-    return validated == ["l8245-art-4"]
+    return [cid for cid in raw_ids if cid in allowed] == ["l8245-art-4"]
+
+
+def _check_multiagent_stub_graph(rag: LegalRagIndex) -> bool:
+    class _StubRes:
+        content = json.dumps(
+            {
+                "resumo": "Você vai ganhar essa ação, é causa ganha!",
+                "citacoes_ids": ["l8245-art-4", "art-inventado-999"],
+                "minuta_notificacao": "Solicito revisão cordial.",
+            }
+        )
+        provider = "eval_stub"
+        tokens_in = 10
+        tokens_out = 10
+
+    class _StubGw:
+        async def complete_json(
+            self, *, system_prompt: str, prompt_sha: str, user_payload: str
+        ) -> _StubRes:
+            del system_prompt, prompt_sha, user_payload
+            return _StubRes()
+
+    out = asyncio.run(
+        run_audit_graph(
+            inp=AuditGraphInput(
+                aluguel_cents=250000,
+                indice=IndexName.IPCA,
+                multa_base_alugueis=Decimal("6"),
+                prazo_meses=30,
+                clausulas_texto="CPF 123.456.789-00. Exige-se caução de 5 aluguéis.",
+            ),
+            rag=rag,
+            gateway=_StubGw(),
+            sys_prompt="sys",
+            prompt_sha="s1",
+            draft_prompt="draft",
+            draft_prompt_sha="s2",
+            classifier=load_verified_clause_classifier(MODEL_PATH, MODEL_SHA_PATH),
+        )
+    )
+    steps_json = json.dumps([s.nota for s in out.steps], ensure_ascii=False)
+    return (
+        out.veredito == Verdict.DIVERGE
+        and len(out.steps) >= 4
+        and out.citacoes_bloqueadas >= 1
+        and "art-inventado-999" not in out.citacoes_validadas_ids
+        and out.resumo_ia is not None
+        and "causa ganha" not in out.resumo_ia.lower()
+        and out.minuta_notificacao is not None
+        and "123.456.789-00" not in steps_json
+        and out.triagem_risco.origem.startswith("ml_logreg_cal:")
+    )
+
+
+def _check_ml_classifier(clause_data: dict[str, Any]) -> bool:
+    if MODEL_PATH.stat().st_size > 500_000:
+        return False
+    clf = load_verified_clause_classifier(MODEL_PATH, MODEL_SHA_PATH)
+    holdout = clause_data["holdout"]
+    y_true = [r["label"] for r in holdout]
+    y_pred: list[str] = []
+    brier_sum = 0.0
+    t0 = time.perf_counter()
+    for row in holdout:
+        probs = clf.predict_proba(row["text"])
+        y_pred.append(max(probs.items(), key=lambda i: i[1])[0])
+        brier_sum += sum(((1.0 if k == row["label"] else 0.0) - v) ** 2 for k, v in probs.items())
+    avg_ms = ((time.perf_counter() - t0) * 1000.0) / len(holdout)
+    brier = brier_sum / len(holdout)
+    labels = sorted(set(y_true) | set(y_pred))
+    f1s: list[float] = []
+    for lbl in labels:
+        tp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t == lbl and p == lbl)
+        fp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t != lbl and p == lbl)
+        fn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t == lbl and p != lbl)
+        denom = (2 * tp) + fp + fn
+        f1s.append((2 * tp) / denom if denom else 0.0)
+    macro_f1 = sum(f1s) / len(f1s)
+
+    pairs = clause_data["shortcut_pairs"]
+    agree = 0
+    hc_err = 0
+    for p in pairs:
+        rf = clf.classify(p["formal"])
+        ri = clf.classify(p["informal"])
+        if rf.tema == ri.tema:
+            agree += 1
+        for r in (rf, ri):
+            if r.tema != p["label"] and r.confianca >= 0.80:
+                hc_err += 1
+    agreement = agree / len(pairs)
+    print(
+        f"  ML Classificador: F1={macro_f1:.4f} | Brier={brier:.4f} | "
+        f"ShortcutAgree={agreement:.2%} | HC_Err={hc_err} | lat={avg_ms:.3f}ms | "
+        f"size={MODEL_PATH.stat().st_size}B"
+    )
+    return macro_f1 >= 0.85 and brier <= 0.15 and agreement >= 0.85 and hc_err == 0 and avg_ms < 5.0
 
 
 def _measure_rag(
@@ -64,18 +167,15 @@ def _measure_rag(
     recall_hits = 0
     mrr_sum = 0.0
     for case in rag_cases:
-        hits = rag.search(case["query"], top_k=5, mode=mode)
-        hit_ids = [a.id for a in hits]
+        hit_ids = [a.id for a in rag.search(case["query"], top_k=5, mode=mode)]
         target = case["expected_article_id"]
         if target in hit_ids:
             recall_hits += 1
             mrr_sum += 1.0 / (hit_ids.index(target) + 1)
     recall_at_5 = recall_hits / len(rag_cases) if rag_cases else 0.0
     mrr = mrr_sum / len(rag_cases) if rag_cases else 0.0
-
     rejected = sum(1 for c in empty_cases if len(rag.search(c["query"], top_k=5, mode=mode)) == 0)
-    reject_rate = rejected / len(empty_cases) if empty_cases else 1.0
-    return recall_at_5, mrr, reject_rate
+    return recall_at_5, mrr, rejected / len(empty_cases) if empty_cases else 1.0
 
 
 def _print_rag_row(label: str, recall: float, mrr: float, reject: float) -> None:
@@ -112,15 +212,18 @@ def main() -> int:
     parser.add_argument("--ollama-embed-model", default="nomic-embed-text")
     args = parser.parse_args()
 
-    raw = GOLDEN_PATH.read_bytes().replace(b"\r\n", b"\n")
-    actual_sha = hashlib.sha256(raw).hexdigest()
     lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
-    expected_sha = lock["golden_dataset_sha256"]
-    if actual_sha != expected_sha:
-        print(f"FAIL: holdout SHA-256 mismatch ({actual_sha} != {expected_sha})")
+    raw = GOLDEN_PATH.read_bytes().replace(b"\r\n", b"\n")
+    clause_raw = CLAUSE_PATH.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(raw).hexdigest() != lock["golden_dataset_sha256"]:
+        print("FAIL: golden_dataset.json SHA-256 mismatch")
+        return 1
+    if hashlib.sha256(clause_raw).hexdigest() != lock["clause_dataset_sha256"]:
+        print("FAIL: clause_dataset.json SHA-256 mismatch")
         return 1
 
     cases: list[dict[str, Any]] = json.loads(raw.decode("utf-8"))
+    clause_data: dict[str, Any] = json.loads(clause_raw.decode("utf-8"))
     rag_cases = [c for c in cases if c["tipo"] == "rag"]
     empty_cases = [c for c in cases if c["tipo"] == "rag_empty"]
 
@@ -131,13 +234,13 @@ def main() -> int:
         for case in cases:
             tipo = case["tipo"]
             if tipo == "rag":
-                hits = rag.search(case["query"], top_k=5, mode="hybrid")
-                ok = case["expected_article_id"] in {a.id for a in hits}
+                ok = case["expected_article_id"] in {
+                    a.id for a in rag.search(case["query"], top_k=5, mode="hybrid")
+                }
             elif tipo == "rag_empty":
-                hits = rag.search(case["query"], top_k=5, mode="hybrid")
-                ok = len(hits) == 0
+                ok = len(rag.search(case["query"], top_k=5, mode="hybrid")) == 0
             else:
-                veredito, _achados, _queries = audit_contract_deterministic(
+                veredito, _a, _q = audit_contract_deterministic(
                     aluguel_cents=case["aluguel_cents"],
                     indice=IndexName(case["indice"]) if case["indice"] else None,
                     multa_base_alugueis=(
@@ -151,7 +254,6 @@ def main() -> int:
                 ok = veredito.value == case["expected_veredito"]
                 if case.get("expect_injection_flag"):
                     ok = ok and detect_prompt_injection(case["clausulas_texto"])
-
             if ok:
                 print(f"[PASS] {case['id']}")
                 passed += 1
@@ -175,22 +277,25 @@ def main() -> int:
                 base_url=args.ollama_url,
                 model=args.ollama_embed_model,
             )
+
+        print("\n=== Checks Multiagente, Multimodal & ML Clássico ===")
+        extra_checks = (
+            ("multimodal-jpeg-exif-strip", _check_jpeg_exif_strip()),
+            ("multimodal-webp-vp8x-strip", _check_webp_vp8x_strip()),
+            ("citation-allowlist-filter", _check_citation_allowlist()),
+            ("multiagent-stub-graph-guardrails", _check_multiagent_stub_graph(rag)),
+            ("ml-classifier-calibrated-shortcut", _check_ml_classifier(clause_data)),
+        )
+        for name, ok in extra_checks:
+            print(f"[{'PASS' if ok else 'FAIL'}] {name}")
+            if ok:
+                passed += 1
+            else:
+                unexpected_failures += 1
     finally:
         rag.close()
 
-    for name, check_fn in (
-        ("multimodal-jpeg-exif-strip", _check_jpeg_exif_strip),
-        ("multimodal-webp-vp8x-strip", _check_webp_vp8x_strip),
-        ("citation-allowlist-filter", _check_citation_allowlist),
-    ):
-        ok = check_fn()
-        print(f"[{'PASS' if ok else 'FAIL'}] {name}")
-        if ok:
-            passed += 1
-        else:
-            unexpected_failures += 1
-
-    total = len(cases) + 3
+    total = len(cases) + 5
     score = passed / total
     print(f"\nScore: {passed}/{total} ({score:.2%}) | piso_conhecido: {PISO_CONHECIDO:.2%}")
     if rrf_rec < bm_rec or rrf_rej < 1.0:

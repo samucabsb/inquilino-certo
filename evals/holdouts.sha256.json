@@ -1,5 +1,8 @@
 {
   "golden_dataset_sha256": "25baaa6edd460b150116c5a0d77630ff0e036b8fc7f7b3d78d8042f8dac72e98",
-  "updated_at_utc": "2026-12-21T15:57:29Z",
-  "cases_count": 43
+  "cases_count": 43,
+  "clause_dataset_sha256": "256058ad527b70c91cb04782907295208cf0636a721d030a339a80287b7c38da",
+  "clause_holdout_count": 36,
+  "clause_shortcut_pairs_count": 12,
+  "updated_at_utc": "2026-12-21T16:32:33Z"
 }

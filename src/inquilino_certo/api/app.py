@@ -32,6 +32,7 @@ from inquilino_certo.infrastructure.ai_gateway import (
     load_verified_prompts,
 )
 from inquilino_certo.infrastructure.auth_repo import AuthRepository
+from inquilino_certo.infrastructure.clause_classifier import load_verified_clause_classifier
 from inquilino_certo.infrastructure.embeddings import build_embedder_from_env
 from inquilino_certo.infrastructure.index_loader import StaticIndexProvider, load_index_snapshot
 from inquilino_certo.infrastructure.legal_rag import load_legal_rag_index
@@ -87,6 +88,7 @@ def create_app(
     db_path: Path | None = None,
     snapshot_path: Path | None = None,
     corpus_path: Path | None = None,
+    classifier_path: Path | None = None,
     static_web_dir: Path | None = None,
     ai_gateway_config: AIGatewayConfig | None = None,
 ) -> FastAPI:
@@ -99,6 +101,9 @@ def create_app(
         os.getenv("INDICES_SNAPSHOT_PATH", "data/indices_snapshot.json")
     )
     resolved_corpus = corpus_path or Path(os.getenv("LEGAL_CORPUS_PATH", "data/legal_corpus.json"))
+    resolved_classifier = classifier_path or Path(
+        os.getenv("CLAUSE_CLASSIFIER_PATH", "data/clause_classifier.json")
+    )
     resolved_static = static_web_dir or Path(os.getenv("STATIC_WEB_DIR", "apps/web/dist"))
     cors_origins = _parse_cors_origins(
         os.getenv("CORS_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173")
@@ -111,6 +116,7 @@ def create_app(
     async def lifespan(instance: FastAPI) -> AsyncIterator[None]:
         snapshot = load_index_snapshot(resolved_snapshot)
         legal_rag = load_legal_rag_index(resolved_corpus, embedder=build_embedder_from_env())
+        clause_classifier = load_verified_clause_classifier(resolved_classifier)
         repo = SqliteSimulationRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
         auth_repo = AuthRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
         gw_cfg = ai_gateway_config or AIGatewayConfig.from_env(env=app_env)
@@ -121,6 +127,7 @@ def create_app(
         instance.state.app_env = app_env
         instance.state.index_provider = StaticIndexProvider(snapshot)
         instance.state.legal_rag = legal_rag
+        instance.state.clause_classifier = clause_classifier
         instance.state.simulation_repo = repo
         instance.state.auth_repo = auth_repo
         instance.state.ai_gateway = ai_gateway

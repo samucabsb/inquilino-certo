@@ -38,6 +38,8 @@ COPY --from=py-builder --chown=appuser:appuser /app /app
 COPY --from=web-builder --chown=appuser:appuser /web/dist /app/static
 COPY --chown=appuser:appuser data/indices_snapshot.json /app/data/indices_snapshot.json
 COPY --chown=appuser:appuser data/legal_corpus.json /app/data/legal_corpus.json
+COPY --chown=appuser:appuser data/clause_classifier.json /app/data/clause_classifier.json
+COPY --chown=appuser:appuser data/clause_classifier.sha256 /app/data/clause_classifier.sha256
 COPY --chown=appuser:appuser prompts /app/prompts
 
 USER appuser

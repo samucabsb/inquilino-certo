@@ -176,3 +176,26 @@ def test_rag_endpoint_supports_mode_query_param(tmp_path: Path) -> None:
             assert body["embedder_usado"] == "hash-ngram-v1"
         bad = client.get("/api/v1/rag/buscar?q=multa&mode=invalid")
         assert bad.status_code == 422
+
+
+def test_hybrid_rag_concurrent_searches_are_thread_safe() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    rag = load_legal_rag_index(Path("data/legal_corpus.json"), embedder=HashNgramEmbedder())
+    queries = (
+        "multa rescisao antecipada aluguel",
+        "caucao fiador dupla garantia",
+        "reajuste anual salario minimo",
+        "condominio inadimplente juros multa",
+        "despesas extraordinarias locador",
+    )
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [
+                pool.submit(rag.search, queries[i % len(queries)], top_k=3) for i in range(80)
+            ]
+            results = [fut.result() for fut in futures]
+        assert len(results) == 80
+        assert all(len(hits) >= 1 for hits in results)
+    finally:
+        rag.close()
