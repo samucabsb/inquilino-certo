@@ -8,8 +8,8 @@
   "temperature": 0.0,
   "max_input_tokens": 4000,
   "max_output_tokens": 700,
-  "corpus_version": "2026-12-20-compilado",
-  "corpus_sha256": "586fb21133481140a13682a46ccdc1a74508cd53f15ac6251a7f6aa27deb4f5a",
+  "corpus_version": "2026-12-21-compilado-v1.2",
+  "corpus_sha256": "3593a76bb3147cdc2fe5e88857f4890bbe380271e966ba260656e072aea0ffb0",
   "prompts": {
     "auditar_contrato": {
       "file": "prompts/auditar_contrato.md",

@@ -490,6 +490,21 @@
               "default": 4,
               "title": "Top K"
             }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hybrid",
+                "bm25",
+                "dense"
+              ],
+              "type": "string",
+              "default": "hybrid",
+              "title": "Mode"
+            }
           }
         ],
         "responses": {
@@ -1455,6 +1470,16 @@
           "corpus_sha256": {
             "type": "string",
             "title": "Corpus Sha256"
+          },
+          "modo_busca": {
+            "type": "string",
+            "title": "Modo Busca",
+            "default": "hybrid"
+          },
+          "embedder_usado": {
+            "type": "string",
+            "title": "Embedder Usado",
+            "default": "hash-ngram-v1"
           },
           "resultados": {
             "items": {

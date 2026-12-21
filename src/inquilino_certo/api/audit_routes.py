@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from decimal import Decimal, InvalidOperation
+from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
@@ -14,7 +15,7 @@ from inquilino_certo.application.ports import SimulationRepository
 from inquilino_certo.domain.contract_audit import extract_fields_deterministic, redact_pii
 from inquilino_certo.domain.models import IndexName, Verdict
 from inquilino_certo.infrastructure.ai_gateway import AIGateway
-from inquilino_certo.infrastructure.legal_rag import LegalRagIndex
+from inquilino_certo.infrastructure.legal_rag import LegalRagIndex, SearchMode
 from inquilino_certo.infrastructure.metrics import AI_GUARDRAIL_BLOCKS_TOTAL
 from inquilino_certo.infrastructure.pdf_extractor import (
     MAX_PDF_BYTES,
@@ -44,6 +45,8 @@ class RagSearchResponse(_StrictAuditModel):
     veredito: Verdict
     corpus_version: str
     corpus_sha256: str
+    modo_busca: str = "hybrid"
+    embedder_usado: str = "hash-ngram-v1"
     resultados: list[LegalArticleDTO]
 
 
@@ -104,14 +107,18 @@ async def buscar_base_legal(
     request: Request,
     q: str = Query(min_length=2, max_length=200),
     top_k: int = Query(default=4, ge=1, le=8),
+    mode: Literal["hybrid", "bm25", "dense"] = Query(default="hybrid"),
 ) -> RagSearchResponse:
     rag = _rag(request)
-    hits = rag.search(q, top_k=top_k)
+    search_mode: SearchMode = mode
+    hits = rag.search(q, top_k=top_k, mode=search_mode)
     veredito = Verdict.CONFERE if hits else Verdict.DADOS_INSUFICIENTES
     return RagSearchResponse(
         veredito=veredito,
         corpus_version=rag.version,
         corpus_sha256=rag.sha256,
+        modo_busca=search_mode,
+        embedder_usado=rag.embedder_name,
         resultados=[
             LegalArticleDTO(
                 id=a.id,

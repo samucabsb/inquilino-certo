@@ -32,6 +32,7 @@ from inquilino_certo.infrastructure.ai_gateway import (
     load_verified_prompts,
 )
 from inquilino_certo.infrastructure.auth_repo import AuthRepository
+from inquilino_certo.infrastructure.embeddings import build_embedder_from_env
 from inquilino_certo.infrastructure.index_loader import StaticIndexProvider, load_index_snapshot
 from inquilino_certo.infrastructure.legal_rag import load_legal_rag_index
 from inquilino_certo.infrastructure.metrics import (
@@ -109,7 +110,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(instance: FastAPI) -> AsyncIterator[None]:
         snapshot = load_index_snapshot(resolved_snapshot)
-        legal_rag = load_legal_rag_index(resolved_corpus)
+        legal_rag = load_legal_rag_index(resolved_corpus, embedder=build_embedder_from_env())
         repo = SqliteSimulationRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
         auth_repo = AuthRepository(resolved_db, busy_timeout_ms=busy_timeout_ms)
         gw_cfg = ai_gateway_config or AIGatewayConfig.from_env(env=app_env)
