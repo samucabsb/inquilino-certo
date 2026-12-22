@@ -27,7 +27,7 @@ async function seedSyntheticAccount() {
   const email = `lhci-${Date.now()}@exemplo.com`;
   const reg = await fetch(`${BASE_URL}/api/v1/auth/register`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Connection: "close" },
     body: JSON.stringify({ email, password: "SenhaForte123!" }),
   });
   if (!reg.ok) {
@@ -39,7 +39,11 @@ async function seedSyntheticAccount() {
     throw new Error("Cookie ic_session não retornado no registro.");
   }
   const cookieHeader = `ic_session=${match[1]}`;
-  const headers = { "Content-Type": "application/json", Cookie: cookieHeader };
+  const headers = {
+    "Content-Type": "application/json",
+    Cookie: cookieHeader,
+    Connection: "close",
+  };
 
   await fetch(`${BASE_URL}/api/v1/calculos/reajuste`, {
     method: "POST",
@@ -67,10 +71,17 @@ async function seedSyntheticAccount() {
 }
 
 async function deleteSyntheticAccount(cookieHeader) {
-  await fetch(`${BASE_URL}/api/v1/auth/me`, {
-    method: "DELETE",
-    headers: { Cookie: cookieHeader },
-  });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await fetch(`${BASE_URL}/api/v1/auth/me`, {
+        method: "DELETE",
+        headers: { Cookie: cookieHeader, Connection: "close" },
+      });
+      return;
+    } catch (err) {
+      if (attempt === 1) throw err;
+    }
+  }
 }
 
 async function main() {
