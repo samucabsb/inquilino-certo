@@ -4,14 +4,14 @@ Ferramenta web em português (BR) para conferir **reajuste anual de aluguel**, *
 
 > **Aviso legal:** o **Inquilino Certo** oferece apoio informativo com base na Lei do Inquilinato (Lei nº 8.245/1991, texto compilado vigente) e no Código Civil (incluindo Condomínio Edilício arts. 1.331–1.358). **Não promete causa ganha, não emite laudo pericial nem substitui advogado.**
 
-- **Versão atual:** **`1.2.0`** — Tier **`T3` + Condicional Multimodal** (Fases 1, 2, 3 e evolução IA/QA `v1.2.0` concluídas).
+- **Versão atual:** **`1.2.1`** — Tier **`T3` + Condicional Multimodal** (Fases 1, 2, 3 e evolução IA/QA `v1.2.x` concluídas).
 - **Modelos & licenças locais:** `nomic-embed-text` (~274 MB, **Apache-2.0**, uso comercial permitido) e `qwen2.5vl:3b` (~2,98 GB, **Qwen Research License**, apenas pesquisa/eval local); `groq` opcional *fail-closed*; `stub` determinístico em CI/`k6`/fuzzing.
 
-## Arquitetura (runtime `v1.2.0`)
+## Arquitetura (runtime `v1.2.1`)
 
 ```mermaid
 flowchart LR
-    WEB["React 19 + TypeScript (Vite)<br/>Workspace claro/escuro • Cursor UI<br/>WCAG 2.2 AA • Playwright + Lighthouse"] -->|"JSON / RFC 9457<br/>openapi-typescript"| API["FastAPI (v1.2.0)<br/>DTOs frozen • CSP • /metrics • OTel<br/>BoundedSemaphore pré-body"]
+    WEB["React 19 + TypeScript (Vite)<br/>Workspace claro/escuro • Cursor UI<br/>WCAG 2.2 AA • Playwright + Lighthouse"] -->|"JSON / RFC 9457<br/>openapi-typescript"| API["FastAPI (v1.2.1)<br/>DTOs frozen • CSP • /metrics • OTel<br/>BoundedSemaphore pré-body"]
     API --> APP["application/<br/>audit_graph.py (4 nós paralelos)<br/>Casos de uso + Ports"]
     APP --> DOM["domain/<br/>Decimal/centavos • Zero framework"]
     APP --> DB["infrastructure/sqlite_repo.py<br/>SQLite WAL + Idempotência + Cursor"]

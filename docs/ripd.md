@@ -1,7 +1,7 @@
 # RIPD — Relatório de Impacto à Proteção de Dados (Enxuto — T3)
 
 - **Produto:** Inquilino Certo
-- **Versão / Fase:** `v1.2.0` — `T3` + Condicional Multimodal — Atualizado em 2026-12-21
+- **Versão / Fase:** `v1.2.1` — `T3` + Condicional Multimodal — Atualizado em 2026-12-22
 - **Controlador:** Projeto solo de treino (`samucabsb`), sem finalidade comercial ativa.
 
 ## 1. Dados tratados e finalidade

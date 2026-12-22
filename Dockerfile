@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile v1.2.0 (T3 + Condicional Multimodal) — digests @sha256: reais pinados.
+# Multi-stage Dockerfile v1.2.1 (T3 + Condicional Multimodal) — digests @sha256: reais pinados.
 # Stage 1: build React + TypeScript (Vite)
 FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS web-builder
 WORKDIR /web

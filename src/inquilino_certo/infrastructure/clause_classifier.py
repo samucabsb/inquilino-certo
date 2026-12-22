@@ -8,11 +8,16 @@ import math
 import re
 import unicodedata
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
 
-from inquilino_certo.application.audit_types import RiskTriageResult
+from inquilino_certo.application.audit_types import (
+    VALID_CLAUSE_TOPICS,
+    ClauseRiskTopic,
+    RiskTriageResult,
+)
 
 _TOKEN_RE = re.compile(r"\b[a-z0-9]{2,}\b")
 
@@ -39,7 +44,7 @@ class NumpyClauseClassifier:
         self,
         *,
         model_version: str,
-        labels: list[str],
+        labels: list[ClauseRiskTopic],
         temperature: float,
         vocabulary: dict[str, int],
         idf: NDArray[np.float32],
@@ -58,7 +63,7 @@ class NumpyClauseClassifier:
     def origem(self) -> str:
         return f"ml_logreg_cal:{self._model_version}"
 
-    def predict_proba(self, text: str) -> dict[str, float]:
+    def predict_proba(self, text: str) -> dict[ClauseRiskTopic, float]:
         vec = np.zeros(self._idf.shape[0], dtype=np.float32)
         counts: dict[int, int] = {}
         for tok in _tokenize_ngrams(text):
@@ -105,7 +110,13 @@ def load_verified_clause_classifier(
         )
     try:
         payload = json.loads(raw_lf.decode("utf-8"))
-        labels = [str(x) for x in payload["labels"]]
+        raw_labels = [str(x) for x in payload["labels"]]
+        invalid_labels = [lbl for lbl in raw_labels if lbl not in VALID_CLAUSE_TOPICS]
+        if not raw_labels or invalid_labels:
+            raise ClassifierIntegrityError(
+                f"Rótulos inválidos no artefato do classificador: {invalid_labels}"
+            )
+        labels = [cast(ClauseRiskTopic, lbl) for lbl in raw_labels]
         vocab = {str(k): int(v) for k, v in payload["vocabulary"].items()}
         idf: NDArray[np.float32] = np.array(payload["idf"], dtype=np.float32)
         coef: NDArray[np.float32] = np.array(payload["coef"], dtype=np.float32)

@@ -18,6 +18,7 @@ from inquilino_certo.domain.contract_audit import LegalArticle
 from inquilino_certo.infrastructure.embeddings import (
     EmbeddingBackend,
     HashNgramEmbedder,
+    TransientEmbeddingError,
     normalize_pt,
     reciprocal_rank_fusion,
     tokenize_content,
@@ -95,6 +96,9 @@ class LegalRagIndex:
             mat = selected.embed_texts(docs_text)
         self._embedder: EmbeddingBackend = selected
         self._doc_matrix: NDArray[np.float32] = mat
+        self._docs_text: list[str] = docs_text
+        self._fallback_embedder: HashNgramEmbedder | None = None
+        self._fallback_matrix: NDArray[np.float32] | None = None
 
     @property
     def embedder_name(self) -> str:
@@ -123,18 +127,33 @@ class LegalRagIndex:
             ).fetchall()
         return [str(r["id"]) for r in rows if str(r["id"]) in self._by_id]
 
+    def _ensure_fallback_space(self) -> tuple[HashNgramEmbedder, NDArray[np.float32]]:
+        with self._lock:
+            if self._fallback_embedder is None or self._fallback_matrix is None:
+                fb = HashNgramEmbedder()
+                self._fallback_embedder = fb
+                self._fallback_matrix = fb.embed_texts(self._docs_text)
+            return self._fallback_embedder, self._fallback_matrix
+
     def _search_dense(self, query: str, tokens: list[str], limit: int) -> list[str]:
         if len(self._doc_ids) == 0:
             return []
-        q_mat = self._embedder.embed_texts([query])
-        if q_mat.shape[1] != self._doc_matrix.shape[1]:
-            return []
-        scores = (self._doc_matrix @ q_mat[0]).astype(np.float32)
+        try:
+            q_mat = self._embedder.embed_texts([query])
+            doc_matrix = self._doc_matrix
+            is_lexical = self._embedder.provider_kind == "lexical_subword_offline"
+            min_sim = self._embedder.min_similarity
+            if q_mat.shape[1] != doc_matrix.shape[1]:
+                raise TransientEmbeddingError("Dimensão vetorial divergente.")
+        except TransientEmbeddingError:
+            fb, doc_matrix = self._ensure_fallback_space()
+            q_mat = fb.embed_texts([query])
+            is_lexical = True
+            min_sim = fb.min_similarity
+        scores = (doc_matrix @ q_mat[0]).astype(np.float32)
         order = np.argsort(-scores)
         content_tokens = tokenize_content(query) or [normalize_pt(t) for t in tokens if len(t) >= 3]
         prefixes = [t[:4] for t in content_tokens if len(t) >= 4]
-        is_lexical = self._embedder.provider_kind == "lexical_subword_offline"
-        min_sim = self._embedder.min_similarity
 
         hits: list[str] = []
         for idx in order:

@@ -10,11 +10,14 @@ from collections.abc import Awaitable, Callable
 from opentelemetry import trace
 
 from inquilino_certo.application.audit_types import (
+    TOPIC_QUERIES,
     AgentStepTrace,
     AIGatewayPort,
     AuditGraphInput,
     AuditGraphOutput,
     ClauseRiskClassifierPort,
+    ClauseRiskTopic,
+    HeuristicRiskClassifier,
     LegalRagPort,
     RiskTriageResult,
 )
@@ -23,7 +26,6 @@ from inquilino_certo.domain.contract_audit import (
     LegalArticle,
     audit_contract_deterministic,
     build_deterministic_draft_notice,
-    detect_caucao_excessiva,
     detect_prompt_injection,
     enforce_neutral_language,
     redact_pii,
@@ -45,25 +47,7 @@ __all__ = [
 _tracer = trace.get_tracer("inquilino_certo.audit_graph")
 
 
-class HeuristicRiskClassifier:
-    """Fast-path heurístico (< 0,1 ms); seam para classificador numpy calibrado no PR 8."""
-
-    def classify(self, text: str) -> RiskTriageResult:
-        low = text.lower()
-        if detect_prompt_injection(text):
-            return RiskTriageResult(tema="prompt_injection", confianca=0.95, origem="heuristic_v1")
-        if detect_caucao_excessiva(text) is not None or (
-            "fiador" in low and ("caução" in low or "caucao" in low)
-        ):
-            return RiskTriageResult(tema="garantia_risco", confianca=0.82, origem="heuristic_v1")
-        if "multa" in low:
-            return RiskTriageResult(tema="multa_rescisao", confianca=0.72, origem="heuristic_v1")
-        if "condom" in low:
-            return RiskTriageResult(tema="condominio", confianca=0.72, origem="heuristic_v1")
-        return RiskTriageResult(tema="geral", confianca=0.55, origem="heuristic_v1")
-
-
-def _derive_initial_queries(inp: AuditGraphInput, tema: str) -> tuple[str, ...]:
+def _derive_initial_queries(inp: AuditGraphInput, tema: ClauseRiskTopic) -> tuple[str, ...]:
     queries: list[str] = []
     if inp.aluguel_cents is not None and inp.prazo_meses is not None:
         queries.append("aluguel moeda estrangeira convencao")
@@ -71,10 +55,8 @@ def _derive_initial_queries(inp: AuditGraphInput, tema: str) -> tuple[str, ...]:
         queries.append("multa proporcional rescisao transferencia")
     if inp.indice is not None:
         queries.append("reajuste aluguel novo valor")
-    if tema == "garantia_risco":
-        queries.append("garantia locaticia caucao tres meses fiador")
-    elif tema == "condominio":
-        queries.append("condomino inadimplente despesas condominio")
+    if tema in TOPIC_QUERIES:
+        queries.append(TOPIC_QUERIES[tema])
     return tuple(dict.fromkeys(queries or ["locacao aluguel multa"]))
 
 
@@ -177,9 +159,22 @@ async def run_audit_graph(
             f"veredito={res[0].value}; achados={len(res[1])}",
         )
 
-    (evidencias, rag_step), ((overall, achados, _fin_q), fin_step) = await asyncio.gather(
+    (evidencias, rag_step), ((overall, achados, fin_queries), fin_step) = await asyncio.gather(
         _run_rag_node(), _run_fin_node()
     )
+    extra_q = [q for q in dict.fromkeys(fin_queries) if q not in init_queries][:3]
+    if extra_q and rag_step.status == "ok":
+        try:
+            extra_batches = await asyncio.gather(
+                *(asyncio.to_thread(rag.search, q, top_k=2) for q in extra_q)
+            )
+            merged_ev = {a.id: a for a in evidencias}
+            for batch in extra_batches:
+                for art in batch:
+                    merged_ev.setdefault(art.id, art)
+            evidencias = list(merged_ev.values())[:6]
+        except (RuntimeError, OSError):
+            observacoes.append("Busca complementar financeira indisponível; mantendo RAG inicial.")
     steps.extend((rag_step, fin_step))
 
     # Nó 3: Redator Neutro (chamada única, prefixo estático→variável, minuta só em Diverge)
