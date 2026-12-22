@@ -8,8 +8,11 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: process.env.BASE_URL || "http://127.0.0.1:8000",
+    baseURL: process.env.BASE_URL || "http://localhost:8000",
     trace: "on-first-retry",
+    ...(process.env.PW_CHROME_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROME_PATH } }
+      : {}),
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

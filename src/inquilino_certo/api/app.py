@@ -156,7 +156,7 @@ def create_app(
     is_local = app_env == "local"
     instance = FastAPI(
         title="Inquilino Certo API",
-        version="1.1.0",
+        version="1.2.0",
         lifespan=lifespan,
         docs_url="/docs" if is_local else None,
         redoc_url="/redoc" if is_local else None,

@@ -101,3 +101,25 @@ def test_csp_header_present(tmp_path: Path) -> None:
         assert "Content-Security-Policy" in resp.headers
         assert "frame-ancestors 'none'" in resp.headers["Content-Security-Policy"]
         assert "default-src 'self'" in resp.headers["Content-Security-Policy"]
+
+
+def test_stub_delay_exceeding_timeout_raises_gateway_error() -> None:
+    cfg = AIGatewayConfig(
+        provider="stub",
+        model="stub",
+        env="local",
+        ollama_base_url="http://127.0.0.1:11434",
+        groq_api_key=None,
+        allow_external_llm=False,
+        zdr_confirmed=False,
+        timeout_seconds=0.05,
+        max_input_tokens=4000,
+        max_output_tokens=700,
+        daily_global_quota=100,
+        kill_switch=False,
+        mode="on",
+        stub_delay_ms=150,
+    )
+    gw = AIGateway(cfg)
+    with pytest.raises(AIGatewayError, match="latência simulada"):
+        asyncio.run(gw.complete_json(system_prompt="s", prompt_sha="abc", user_payload="hi"))

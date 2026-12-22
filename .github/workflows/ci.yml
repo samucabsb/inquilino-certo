@@ -1,4 +1,4 @@
-# CI Inquilino Certo v1.1.0 (T3 + Condicional Multimodal) — Actions pinadas por SHA completo.
+# CI Inquilino Certo v1.2.0 (T3 + Condicional Multimodal) — Actions pinadas por SHA completo.
 name: CI
 
 on:
@@ -198,22 +198,24 @@ jobs:
           npm --prefix apps/web run build
           npm --prefix apps/web exec playwright install --with-deps chromium
 
-      - name: Subir API + SPA (stub LLM) e rodar Playwright + axe-core
+      - name: Subir API + SPA (stub LLM) e rodar Playwright + axe-core + Lighthouse CI
         env:
           APP_ENV: "production"
           LLM_PROVIDER: "stub"
           SQLITE_DB_PATH: "/tmp/e2e.db"
           STATIC_WEB_DIR: "apps/web/dist"
           HF_HUB_OFFLINE: "1"
+          BASE_URL: "http://localhost:8000"
         run: |
           uv run --no-sync uvicorn inquilino_certo.api.app:app --host 127.0.0.1 --port 8000 &
           SERVER_PID=$!
           trap "kill $SERVER_PID || true" EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/health/ready >/dev/null; then break; fi
+            if curl -fsS http://localhost:8000/health/ready >/dev/null; then break; fi
             sleep 0.5
           done
           npm --prefix apps/web run test:e2e
+          npm --prefix apps/web run test:lhci
 
   docker-trivy:
     name: Container build & scan (Trivy)

@@ -22,15 +22,18 @@ export function HistoricoPanel({
   onStartCalculation,
 }: HistoricoPanelProps) {
   const [status, setStatus] = useState<"loading" | "error" | "success">("loading");
+  const [loadingMore, setLoadingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<SimulationListResponse["items"]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setStatus("loading");
     setErrorMsg(null);
     try {
-      const resp = await fetchSimulacoes(20);
+      const resp = await fetchSimulacoes(5);
       setData(resp.items);
+      setNextCursor(resp.next_cursor ?? null);
       setStatus("success");
     } catch (err) {
       setStatus("error");
@@ -39,6 +42,24 @@ export function HistoricoPanel({
       );
     }
   }, []);
+
+  const carregarMais = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setErrorMsg(null);
+    try {
+      const resp = await fetchSimulacoes(5, nextCursor);
+      setData((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        return [...prev, ...resp.items.filter((item) => !seen.has(item.id))];
+      });
+      setNextCursor(resp.next_cursor ?? null);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Erro ao carregar mais simulações.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, nextCursor]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -82,18 +103,32 @@ export function HistoricoPanel({
       )}
 
       {status === "success" && data.length > 0 && (
-        <ul className="history-list">
-          {data.map((item) => (
-            <li key={item.id} className="history-item">
-              <div>
-                <strong>{KIND_LABELS[item.kind] ?? item.kind}</strong>
-                <div>{item.summary}</div>
-                <div className="field-hint">{formatDateTimeBr(item.created_at_utc)}</div>
-              </div>
-              <span className="tier-pill">{item.veredito}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="history-list">
+            {data.map((item) => (
+              <li key={item.id} className="history-item">
+                <div>
+                  <strong>{KIND_LABELS[item.kind] ?? item.kind}</strong>
+                  <div>{item.summary}</div>
+                  <div className="field-hint">{formatDateTimeBr(item.created_at_utc)}</div>
+                </div>
+                <span className="tier-pill">{item.veredito}</span>
+              </li>
+            ))}
+          </ul>
+          {nextCursor && (
+            <div className="actions-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={loadingMore}
+                onClick={() => void carregarMais()}
+              >
+                {loadingMore ? "Carregando..." : "Carregar mais"}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
