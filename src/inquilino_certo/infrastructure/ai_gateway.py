@@ -52,6 +52,7 @@ class AIGatewayConfig:
     vision_model: str = "qwen2.5vl:3b"
     vision_timeout_seconds: float = 30.0
     mode: str = "on"  # off | shadow | on
+    stub_delay_ms: int = 0
 
     @classmethod
     def from_env(cls, *, env: str) -> AIGatewayConfig:
@@ -61,6 +62,7 @@ class AIGatewayConfig:
         mode = os.getenv("LLM_MODE", "on").strip().lower()
         if mode not in {"off", "shadow", "on"}:
             mode = "on"
+        raw_stub_delay = max(0, min(15_000, int(os.getenv("LLM_STUB_DELAY_MS", "0"))))
         return cls(
             provider=provider,
             model=os.getenv("LLM_MODEL", default_model).strip(),
@@ -77,6 +79,7 @@ class AIGatewayConfig:
             vision_model=os.getenv("LLM_VISION_MODEL", "qwen2.5vl:3b").strip(),
             vision_timeout_seconds=float(os.getenv("LLM_VISION_TIMEOUT_SECONDS", "30.0")),
             mode=mode,
+            stub_delay_ms=raw_stub_delay,
         )
 
 
@@ -283,6 +286,14 @@ class AIGateway:
         self._quota_used += 1
 
         if self.config.provider == "stub":
+            if self.config.stub_delay_ms > 0:
+                delay_s = self.config.stub_delay_ms / 1000.0
+                await asyncio.sleep(min(delay_s, self.config.timeout_seconds + 0.05))
+                if delay_s > self.config.timeout_seconds:
+                    AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="stub_timeout").inc()
+                    raise AIGatewayError(
+                        "Tempo limite excedido no provedor stub (latência simulada)."
+                    )
             stub_json = json.dumps(
                 {
                     "resumo": (
@@ -415,6 +426,14 @@ class AIGateway:
         self._quota_used += 1
 
         if self.config.provider == "stub":
+            if self.config.stub_delay_ms > 0:
+                delay_s = self.config.stub_delay_ms / 1000.0
+                await asyncio.sleep(min(delay_s, self.config.timeout_seconds + 0.05))
+                if delay_s > self.config.timeout_seconds:
+                    AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="stub_timeout").inc()
+                    raise AIGatewayError(
+                        "Tempo limite excedido no provedor stub (latência simulada)."
+                    )
             stub_json = json.dumps(
                 {
                     "veredito": "Dados insuficientes",

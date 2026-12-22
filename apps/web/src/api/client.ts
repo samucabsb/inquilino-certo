@@ -128,8 +128,13 @@ export function calcularAtrasoApi(
   });
 }
 
-export function fetchSimulacoes(limit = 20): Promise<SimulationListResponse> {
-  return requestJson<SimulationListResponse>(`/api/v1/simulacoes?limit=${limit}`);
+export function fetchSimulacoes(
+  limit = 20,
+  cursor?: string | null,
+): Promise<SimulationListResponse> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (cursor) qs.set("cursor", cursor);
+  return requestJson<SimulationListResponse>(`/api/v1/simulacoes?${qs.toString()}`);
 }
 
 async function requestMultipart<T>(

@@ -23,6 +23,7 @@ build/
 *.tsbuildinfo
 playwright-report/
 test-results/
+.lighthouseci/
 
 # Relatórios históricos de evals (preservados como artefatos no CI)
 evals/reports/

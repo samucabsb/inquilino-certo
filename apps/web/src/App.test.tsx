@@ -145,4 +145,81 @@ describe("App — 4 estados e acessibilidade", () => {
     await user.click(screen.getByRole("button", { name: /simular reajuste agora/i }));
     expect(screen.getByRole("heading", { name: /reajuste anual/i })).toBeInTheDocument();
   });
+
+  it("carrega página seguinte do histórico via cursor (Carregar mais)", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "Sem sessão." }), { status: 401 }),
+        );
+      }
+      if (url.includes("/api/v1/indices")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              version: "2026-11",
+              fonte: "BCB",
+              coletado_em_utc: "2026-12-20T00:00:00Z",
+              sha256: "abc",
+              series_disponiveis: { IPCA: ["2025-01"], "IGP-M": ["2025-01"] },
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("cursor=cur-page-2")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "sim-2",
+                  kind: "multa_rescisao",
+                  veredito: "Diverge",
+                  summary: "Multa página 2",
+                  created_at_utc: "2026-12-20T00:00:00Z",
+                },
+              ],
+              next_cursor: null,
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      if (url.includes("/api/v1/simulacoes")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: "sim-1",
+                  kind: "reajuste",
+                  veredito: "Confere",
+                  summary: "Reajuste página 1",
+                  created_at_utc: "2026-12-20T01:00:00Z",
+                },
+              ],
+              next_cursor: "cur-page-2",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+
+    render(<App />);
+    await user.click(screen.getByRole("tab", { name: /histórico/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Reajuste página 1")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: /carregar mais/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Multa página 2")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /carregar mais/i })).not.toBeInTheDocument();
+  });
 });

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Inquilino Certo API",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/health/live": {

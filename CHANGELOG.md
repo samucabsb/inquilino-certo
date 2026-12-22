@@ -2,6 +2,29 @@
 
 Todas as mudanças relevantes do projeto estão documentadas neste arquivo (SemVer).
 
+## [1.2.0] — 2026-12-21
+
+Evolução de Engenharia de IA e Testes Avançados mantendo o Tier **`T3` + Condicional Multimodal** (zero `T4`: sem Airflow, MLflow server, Redis/Celery, Qdrant nem Kubernetes).
+
+### PR 6 — `feat/hybrid-rag-corpus` (`959471a`)
+- **Corpus oficial ampliado (`108` artigos, `88.148 bytes`):** re-extraído do Planalto compilado (`60` Lei nº 8.245/1991 + `48` Código Civil incluindo Condomínio Edilício `1.331–1.358`), zero `[...]` e SHA-256 atualizado (`3593a76b...`).
+- **RAG Híbrido Real (`BM25` + `numpy` denso + `RRF`):** `infrastructure/embeddings.py` (`HashNgramEmbedder` explicitamente rotulado como baseline `lexical_subword_offline` + `OllamaEmbedder` com `nomic-embed-text` Apache-2.0, `batch_size=16`, `min_similarity=0.60`) e `GET /api/v1/rag/buscar?mode=hybrid|bm25|dense`.
+- **Benchmark comparativo 4 vias:** `BM25` `MRR=0.9056` → `RRF (BM25 + hash-ngram)` **`Recall@5=100.00% | MRR=0.9778 | OOS_Reject=100.00%`**.
+
+### PR 7 — `feat/multiagent-audit-graph` (`d5b9a58`)
+- **Grafo multiagente tipado (`application/audit_graph.py`, `291 LOC ≤ 300`):** 4 nós (`triador_guardrail`, `pesquisador_legal` + `agente_financeiro` em paralelo via `asyncio.gather`, `redator_neutro` em chamada única apenas em `Diverge`, e `validador_neutralidade`), spans OTel `agent.<nome>`, orçamento `max_steps`, timeout global (`50s` alinhado ao `AbortController` de `55s`) e fallback determinístico.
+- **Domínio, prompts e UI:** `detect_caucao_excessiva()`, `enforce_neutral_language()`, `prompts/redator_minuta.md` (estático→variável sem timestamp no prefixo), `AuditTracePanel.tsx`, `DraftNoticeCard.tsx` e `ContratoAuditForm.tsx` (`247 LOC ≤ 250`).
+
+### PR 8 — `feat/ml-classifier-evals-v2` (`652a460`)
+- **Classificador ML clássico calibrado (`numpy` puro, `.sha256` fail-closed):** treinado no projeto isolado `evals/` (`uv.lock` próprio com `scikit-learn`/`scipy` fora da imagem Docker) sobre `clause_dataset.json` (com negações explícitas e `12` pares formal/WhatsApp travados em `evals/holdouts.sha256.json`). Artefato `data/clause_classifier.json` (`49,5 KB`, `0,089–0,098 ms`, `F1=0.9060`, `Brier=0.1004`, `ECE=0.0539`, `ShortcutAgree=91,67%`, `HC_Err=0`).
+- **Evals em 2 níveis:** Nível 1 (`evals/run_evals.py`, `48/48`) + Nível 2 (`evals/run_level2_ollama.py` + `.github/workflows/eval.yml`, métricas inspiradas no RAGAS separando métricas determinísticas vs. juiz LLM com disclosure de *self-preference bias* e licença não comercial do `qwen2.5vl:3b`).
+- **Correção de concorrência SQLite (pega pelo CI):** `threading.Lock` em `LegalRagIndex` (`legal_rag.py`) protegendo a conexão `:memory:` FTS5 durante fan-out paralelo + teste de regressão `test_hybrid_rag_concurrent_searches_are_thread_safe`.
+
+### PR 9 — `test/advanced-qa-v120`
+- **Property-based & Contract Fuzzing:** `tests/unit/test_property_based.py` (`Hypothesis` sobre `reajuste`, `multa_rescisao`, `atraso` e stripper EXIF/WebP `VP8X` em bytes) + `tests/integration/test_contract_fuzz.py` (`Schemathesis` estritamente em `stub`, zero HTTP `500`, RFC 9457 em todos os `4xx`).
+- **E2E completo, UX mobile & Lighthouse CI:** paginação por cursor na UI (`HistoricoPanel.tsx` `"Carregar mais"` + teste Vitest), correção de estouro horizontal mobile (`minmax(0, 1fr)` + `overflow-wrap: anywhere` em `.auth-row .field-hint`), Playwright **`10/10`** (desktop + mobile cobrindo Auth → HITL multiagente → Vistoria JPEG/WebP → Histórico por cursor → exclusão LGPD + `axe-core` claro/escuro) e Lighthouse CI (`apps/web/scripts/run-lighthouse.mjs`) em **público e autenticado** (`≥ 90` nas 4 categorias).
+- **Resiliência `k6` & anti-doc-drift:** `LLM_STUB_DELAY_MS` para simulação de timeout/fallback no `stub`, `scripts/k6-load-test.js` com 8 queries híbridas rotativas + perfis `smoke`, `load`, `spike`, `degraded_off` e `degraded_slow`, e alinhamento integral para `1.2.0`.
+
 ## [1.1.0] — 2026-12-20
 
 ### PR 1 — `fix/p0-p1-corpus-runtime-ux` (`b9dafb3`)
