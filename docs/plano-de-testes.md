@@ -1,4 +1,4 @@
-# Plano de Testes — Inquilino Certo (`v1.2.0`, `T3` + Multimodal)
+# Plano de Testes — Inquilino Certo (`v1.2.1`, `T3` + Multimodal)
 
 ## Escopo testado
 - Regras determinísticas (`Decimal` / centavos / `ROUND_HALF_UP`, formatação monetária PT-BR) + invariantes **property-based (`Hypothesis`)**.
@@ -22,7 +22,7 @@
 | Fuzzing OpenAPI (stub) | Schemathesis | `tests/integration/test_contract_fuzz.py` | `uv run pytest tests/integration/test_contract_fuzz.py` |
 | Multiagente, PR 1/2 & API | Integração | `tests/integration/test_*.py` | `uv run pytest tests/integration` |
 | AppSec / Hardening | Segurança | `tests/security/test_*.py` | `uv run pytest tests/security` |
-| Evals Nível 1 (`48/48`) | Eval offline | `evals/run_evals.py` | `make evals` |
+| Evals Nível 1 (`50/60`, piso `83.33%`) | Eval offline | `evals/run_evals.py` | `make evals` |
 | Evals Nível 2 (RAGAS-inspired) | Eval semântico | `evals/run_level2_ollama.py` | `uv run python evals/run_level2_ollama.py --mode deterministic\|ollama` |
 | Clean Arch | Fitness function | `pyproject.toml` | `uv run lint-imports` |
 | UI (4 estados + cursor) | Componente | `apps/web/src/App.test.tsx` | `npm --prefix apps/web test` |
@@ -31,10 +31,25 @@
 | Container + CVE | CI | `.github/workflows/ci.yml` | Job `docker-trivy` |
 | Performance & degradação | Carga/Spike/Fallback | `scripts/k6-load-test.js` | `make perf PROFILE=smoke\|load\|spike\|degraded_off\|degraded_slow` |
 
+## Cobertura por módulo crítico (`[Medido]` `v1.2.1`, global `94.47%`)
+| Módulo | Cobertura | Observação |
+|---|---|---|
+| `infrastructure/ai_gateway.py` | **`96%`** | HTTP Ollama/Groq mockado, LRU/TTL, breaker `half-open`, cota, kill switch e erros de `load_verified_prompts` |
+| `infrastructure/pdf_extractor.py` | **`97%`** | Vazio, `> 5 MB`, magic `%PDF-`, corrompido, PDF nativo válido e PDF em branco (scan) |
+| `infrastructure/auth_repo.py` | **`98%`** | Login, senha errada, e-mail inexistente (dummy hash), rehash Argon2id e sessão expirada |
+| `api/auth_routes.py` | **`93%`** | `/register`, duplicado (`422`), `/login`, `/logout`, `/me`, `DELETE /me` e opt-in `Fly-Client-IP` |
+| `application/audit_graph.py` | **`97%`** | Costura `ClauseRiskTopic` `Literal`, paralelismo, `fin_queries`, timeout, orçamento e fallback |
+| `infrastructure/clause_classifier.py` | **`97%`** | Validação `.sha256`, rótulos válidos, negações e roteamento real no grafo |
+| `infrastructure/legal_rag.py` | **`93%`** | `threading.Lock`, busca híbrida, fallback vetorial coerente `1024-d` e recuperação pós-cooldown |
+| `infrastructure/embeddings.py` | **`90%`** | `HashNgramEmbedder`, `OllamaEmbedder`, `TransientEmbeddingError` e cooldown |
+
+## Risco residual conhecido do fuzzing (`Schemathesis`)
+- `/api/v1/vistoria/comparar` (upload multipart de imagens) é ignorado no loop automático do `Schemathesis` porque o schema de `multipart/form-data` com até 5 pares de arquivos gera payloads binários incompatíveis com o modo `positive`. **Mitigação compensatória:** coberto por `tests/security/test_phase3_security.py`, `tests/unit/test_property_based.py` (fuzzing de bytes arbitrários em `sanitize_image_bytes` + idempotência JPEG/WebP `VP8X`) e Playwright E2E (upload sintético JPEG/WebP real).
+
 ## Critérios objetivos de aprovação
 - `ruff check`, `ruff format --check`, `mypy --strict`, `lint-imports`, `bandit` (`0 issues`), `gitleaks` (`0 leaks`), `tsc` e `eslint` verdes.
 - `pytest` com **`fail_under = 85%`** (offline: `HF_HUB_OFFLINE=1`).
-- `evals` Nível 1 com **`48/48 (100%)`** e checksum `evals/holdouts.sha256.json` íntegro.
+- `evals` Nível 1 com **`50/60`** (`piso_conhecido: 83.33%`; `10` consultas leigas sem overlap lexical registradas em `FALHAS_CONHECIDAS`) e checksum `evals/holdouts.sha256.json` íntegro.
 - `Schemathesis` (stub) sem HTTP `500` e com RFC 9457 (`title`, `status`, `detail`) em todo `4xx`.
 - Playwright + `axe-core` **`10/10`** sem violações `critical`/`serious` em tema claro e escuro (desktop e mobile).
 - Lighthouse CI **`≥ 90`** em Performance, Accessibility, Best Practices e SEO nas telas pública e autenticada.

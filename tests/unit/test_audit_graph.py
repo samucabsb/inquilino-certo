@@ -270,3 +270,47 @@ def test_caucao_above_3_months_detected_by_financial_agent() -> None:
     assert detect_caucao_excessiva("Não será exigida caução de 5 aluguéis.") is None
     assert detect_caucao_excessiva("Caução em dinheiro de 3 meses.") is None
     assert Path("src/inquilino_certo/application/audit_graph.py").is_file()
+
+
+def test_heuristic_classifier_uses_canonical_topics_and_merges_fin_queries() -> None:
+    from inquilino_certo.application.audit_graph import HeuristicRiskClassifier
+    from inquilino_certo.application.audit_types import VALID_CLAUSE_TOPICS
+
+    hc = HeuristicRiskClassifier()
+    assert hc.classify("Despesas do condomínio").tema == "condominio_extra"
+    assert hc.classify("Índice em dólar").tema == "indexacao_proibida"
+    assert hc.classify("Caução de 5 aluguéis").tema == "dupla_garantia"
+    assert hc.classify("Multa de 6 aluguéis").tema == "multa_abusiva"
+    assert hc.classify("Cláusula neutra").tema == "normal"
+    for sample in (
+        "Despesas do condomínio",
+        "Índice em dólar",
+        "Caução de 5 aluguéis",
+        "Multa de 6 aluguéis",
+        "Cláusula neutra",
+    ):
+        assert hc.classify(sample).tema in VALID_CLAUSE_TOPICS
+
+    queried: list[str] = []
+
+    class _SpyRag:
+        def search(self, query: str, *, top_k: int = 5) -> list[LegalArticle]:
+            del top_k
+            queried.append(query)
+            return [_SAMPLE_ART]
+
+    out = asyncio.run(
+        run_audit_graph(
+            inp=_base_input("O aluguel será corrigido pelo salário mínimo e fiador com caução."),
+            rag=_SpyRag(),
+            gateway=_FakeGateway(),
+            sys_prompt="sys",
+            prompt_sha="sha1",
+            draft_prompt="draft",
+            draft_prompt_sha="sha2",
+        )
+    )
+    assert out.veredito == Verdict.DIVERGE
+    # Verifica que o nó pesquisador recebeu query especializada E fin_queries foram usadas.
+    assert any("garantia" in q or "moeda" in q or "salario" in q for q in queried)
+    assert len(queried) >= 4

@@ -6,6 +6,8 @@ import hashlib
 import logging
 import os
 import re
+import threading
+import time
 import unicodedata
 from collections.abc import Sequence
 from typing import Protocol
@@ -153,6 +155,10 @@ class HashNgramEmbedder:
         return _l2_normalize(mat)
 
 
+class TransientEmbeddingError(RuntimeError):
+    """Provedor denso falhou em runtime após estabelecer dimensão na subida."""
+
+
 class OllamaEmbedder:
     """Embeddings densos semânticos locais via Ollama (`nomic-embed-text`, Apache-2.0)."""
 
@@ -165,6 +171,7 @@ class OllamaEmbedder:
         min_similarity: float = 0.60,
         batch_size: int = 16,
         max_chars: int = 1800,
+        cooldown_seconds: float = 30.0,
         fallback: HashNgramEmbedder | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -172,8 +179,12 @@ class OllamaEmbedder:
         self._min_similarity = min_similarity
         self._batch_size = max(1, batch_size)
         self._max_chars = max(128, max_chars)
+        self._cooldown_seconds = max(0.0, cooldown_seconds)
         self._fallback = fallback or HashNgramEmbedder()
         self._client = httpx.Client(timeout=timeout_seconds)
+        self._lock = threading.Lock()
+        self._established_dim: int | None = None
+        self._degraded_until: float = 0.0
         self.used_fallback = False
 
     @property
@@ -191,7 +202,14 @@ class OllamaEmbedder:
     def embed_texts(self, texts: Sequence[str]) -> NDArray[np.float32]:
         if not texts:
             return np.zeros((0, self._fallback.dim), dtype=np.float32)
-        if self.used_fallback:
+        with self._lock:
+            in_cooldown = self.used_fallback and time.monotonic() < self._degraded_until
+            has_dim = self._established_dim is not None
+        if in_cooldown:
+            if has_dim:
+                raise TransientEmbeddingError(
+                    "Ollama em cooldown; use espaço de fallback coerente."
+                )
             return self._fallback.embed_texts(texts)
         try:
             chunks: list[NDArray[np.float32]] = []
@@ -216,13 +234,24 @@ class OllamaEmbedder:
                 part: NDArray[np.float32] = np.array(embeddings, dtype=np.float32)
                 chunks.append(part)
             mat = np.vstack(chunks).astype(np.float32)
+            with self._lock:
+                self._established_dim = int(mat.shape[1])
+                self._degraded_until = 0.0
+                self.used_fallback = False
             return _l2_normalize(mat)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            self.used_fallback = True
+            with self._lock:
+                self.used_fallback = True
+                self._degraded_until = time.monotonic() + self._cooldown_seconds
+                has_dim = self._established_dim is not None
             logger.warning(
                 "ollama_embed_fallback",
                 extra={"model": self._model, "error_type": type(exc).__name__},
             )
+            if has_dim:
+                raise TransientEmbeddingError(
+                    "Ollama indisponível em runtime; use espaço de fallback coerente."
+                ) from exc
             return self._fallback.embed_texts(texts)
 
     def close(self) -> None:

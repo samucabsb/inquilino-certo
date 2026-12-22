@@ -158,3 +158,103 @@ def test_api_uses_calibrated_ml_classifier_in_audit_graph(tmp_path: Path) -> Non
         tri = resp.json()["triagem_risco"]
         assert tri is not None
         assert tri["origem"].startswith("ml_logreg_cal:")
+
+
+def test_ml_classifier_seam_routes_queries_in_audit_graph() -> None:
+    import asyncio
+
+    from inquilino_certo.application.audit_graph import AuditGraphInput, run_audit_graph
+    from inquilino_certo.application.audit_types import TOPIC_QUERIES, VALID_CLAUSE_TOPICS
+    from inquilino_certo.domain.contract_audit import LegalArticle
+
+    clf = load_verified_clause_classifier(MODEL_PATH, SHA_PATH)
+
+    class _SpyRag:
+        def __init__(self) -> None:
+            self.queries: list[str] = []
+
+        def search(self, query: str, *, top_k: int = 5) -> list[LegalArticle]:
+            del top_k
+            self.queries.append(query)
+            return [
+                LegalArticle(
+                    id="l8245-art-38",
+                    lei="Lei nº 8.245/1991",
+                    artigo="Art. 38",
+                    citacao="Lei nº 8.245/1991, art. 38",
+                    url="https://www.planalto.gov.br/ccivil_03/leis/l8245compilado.htm",
+                    texto="Caução em dinheiro não excederá três meses.",
+                )
+            ]
+
+    class _StubRes:
+        content = '{"resumo":"ok","citacoes_ids":[]}'
+        provider = "stub"
+        tokens_in = 1
+        tokens_out = 1
+
+    class _StubGw:
+        async def complete_json(
+            self, *, system_prompt: str, prompt_sha: str, user_payload: str
+        ) -> _StubRes:
+            del system_prompt, prompt_sha, user_payload
+            return _StubRes()
+
+    cases = (
+        (
+            "Exige-se fiador solidário e caução em dinheiro de três meses simultaneamente.",
+            "dupla_garantia",
+        ),
+        (
+            "O locatário deverá pagar fundo de reserva e reforma estrutural da fachada do "
+            "condomínio.",
+            "condominio_extra",
+        ),
+        (
+            "O aluguel será reajustado trimestralmente pela variação do dólar e do salário mínimo.",
+            "indexacao_proibida",
+        ),
+        (
+            "Em caso de rescisão antecipada a multa será de seis aluguéis integrais sem "
+            "proporcionalidade.",
+            "multa_abusiva",
+        ),
+    )
+    for text, expected_topic in cases:
+        assert expected_topic in VALID_CLAUSE_TOPICS
+        spy = _SpyRag()
+        out = asyncio.run(
+            run_audit_graph(
+                inp=AuditGraphInput(
+                    aluguel_cents=None,
+                    indice=None,
+                    multa_base_alugueis=None,
+                    prazo_meses=None,
+                    clausulas_texto=text,
+                ),
+                rag=spy,
+                gateway=_StubGw(),
+                sys_prompt="sys",
+                prompt_sha="sha1",
+                draft_prompt="draft",
+                draft_prompt_sha="sha2",
+                classifier=clf,
+            )
+        )
+        assert out.triagem_risco.tema == expected_topic, f"{text} -> {out.triagem_risco}"
+        expected_query = TOPIC_QUERIES[expected_topic]
+        assert expected_query in spy.queries, f"Missing '{expected_query}' in {spy.queries}"
+
+
+def test_classifier_rejects_unknown_labels(tmp_path: Path) -> None:
+    import hashlib
+
+    bad_model = tmp_path / "bad_labels.json"
+    bad_sha = tmp_path / "bad_labels.sha256"
+    payload = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+    payload["labels"][0] = "rotulo_inexistente"
+    raw = json.dumps(payload).encode("utf-8")
+    bad_model.write_bytes(raw)
+    bad_sha.write_text(hashlib.sha256(raw).hexdigest(), encoding="utf-8")
+    with pytest.raises(ClassifierIntegrityError, match="Rótulos inválidos"):
+        load_verified_clause_classifier(bad_model, bad_sha)

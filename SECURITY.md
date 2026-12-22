@@ -1,4 +1,4 @@
-# Política de Segurança — Inquilino Certo (`v1.2.0`, `T3`)
+# Política de Segurança — Inquilino Certo (`v1.2.1`, `T3`)
 
 ## Como reportar vulnerabilidades
 Se encontrar uma vulnerabilidade neste repositório público, **não abra issue pública**. Use o Security Advisory privado do GitHub (`Security -> Advisories -> Report a vulnerability`).

@@ -199,3 +199,96 @@ def test_hybrid_rag_concurrent_searches_are_thread_safe() -> None:
         assert all(len(hits) >= 1 for hits in results)
     finally:
         rag.close()
+
+
+def test_ollama_embedder_runtime_failure_uses_coherent_fallback_and_recovers_after_cooldown() -> (
+    None
+):
+    dim = 768
+
+    def _fake_embed_resp(n: int) -> httpx.Response:
+        vec = [0.0] * dim
+        vec[0] = 1.0
+        return httpx.Response(
+            200,
+            json={"embeddings": [vec for _ in range(n)]},
+            request=httpx.Request("POST", "http://127.0.0.1:11434/api/embed"),
+        )
+
+    embedder = OllamaEmbedder(
+        base_url="http://127.0.0.1:11434",
+        model="nomic-embed-text",
+        timeout_seconds=1.0,
+        cooldown_seconds=60.0,
+    )
+    mock_client = MagicMock()
+    mock_client.post.side_effect = lambda _url, json: _fake_embed_resp(len(json["input"]))
+    with patch.object(embedder, "_client", mock_client):
+        rag = load_legal_rag_index(Path("data/legal_corpus.json"), embedder=embedder)
+        try:
+            assert rag.embedder_kind == "dense_semantic_ollama"
+            calls_after_index = mock_client.post.call_count
+            assert calls_after_index > 0
+
+            # Simula falha em runtime após matriz 768-d já estar indexada.
+            mock_client.post.side_effect = httpx.ReadTimeout("timeout")
+            fb_hits = rag.search("condominio inadimplente", top_k=5, mode="dense")
+            assert len(fb_hits) >= 1
+            assert embedder.used_fallback is True
+            calls_during_cooldown = mock_client.post.call_count
+
+            # Durante cooldown, não deve martelar o Ollama novamente.
+            fb_hits_2 = rag.search("condomino inadimplente juros multa", top_k=5, mode="dense")
+            assert len(fb_hits_2) >= 1
+            assert mock_client.post.call_count == calls_during_cooldown
+
+            # Após cooldown expirar, sonda Ollama novamente e se recupera.
+            embedder._degraded_until = 0.0
+            mock_client.post.side_effect = lambda _url, json: _fake_embed_resp(len(json["input"]))
+            rec_hits = rag.search("condominio inadimplente", top_k=5, mode="dense")
+            assert len(rec_hits) >= 1
+            assert rag.embedder_kind == "dense_semantic_ollama"
+            assert mock_client.post.call_count == calls_during_cooldown + 1
+        finally:
+            rag.close()
+
+
+def test_rag_endpoint_offloads_search_off_event_loop(tmp_path: Path) -> None:
+    import asyncio
+    import threading
+
+    app = create_app(
+        env="local",
+        db_path=tmp_path / "rag_thread.db",
+        snapshot_path=Path("data/indices_snapshot.json"),
+        corpus_path=Path("data/legal_corpus.json"),
+        static_web_dir=tmp_path / "no_static",
+        ai_gateway_config=_stub_cfg(),
+    )
+    seen_threads: list[int] = []
+    loop_threads: list[int] = []
+
+    with TestClient(app) as client:
+        orig_search = app.state.legal_rag.search
+
+        def _spy_search(*args: object, **kwargs: object) -> list[object]:
+            seen_threads.append(threading.get_ident())
+            return orig_search(*args, **kwargs)  # type: ignore[no-any-return]
+
+        app.state.legal_rag.search = _spy_search
+
+        async def _capture_loop_and_call() -> None:
+            loop_threads.append(threading.get_ident())
+
+        asyncio.run(_capture_loop_and_call())
+        resp = client.get("/api/v1/rag/buscar?q=multa+rescisao&mode=hybrid")
+        assert resp.status_code == 200
+        assert len(seen_threads) == 1
+        # TestClient roda a app em uma thread própria; a busca deve rodar em thread worker distinta.
+        from unittest.mock import patch as _patch
+
+        with _patch("inquilino_certo.api.audit_routes.asyncio.to_thread") as mock_to_thread:
+            mock_to_thread.return_value = []
+            r2 = client.get("/api/v1/rag/buscar?q=multa+rescisao&mode=hybrid")
+            assert r2.status_code == 200
+            assert mock_to_thread.await_count == 1

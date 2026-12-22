@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes do projeto estão documentadas neste arquivo (SemVer).
 
+## [1.2.1] — 2026-12-22
+
+Correções cirúrgicas da auditoria pós-`v1.2.0` e alinhamento com `samucabsb/development_guidelines` (`56529ce`, PR #11).
+
+### PR #10 — `fix/audit-v121-seams-fallback-coverage`
+- **Costura ML ↔ Grafo (`ClauseRiskTopic` `Literal`):** tipo literal compartilhado entre `application/audit_types.py`, `infrastructure/clause_classifier.py` (validação fail-closed de rótulos) e `application/audit_graph.py` (`286 LOC ≤ 300`), ativando roteamento real de queries para `dupla_garantia`, `condominio_extra`, `indexacao_proibida` e `multa_abusiva` + mesclagem das `fin_queries` de `audit_contract_deterministic`. Teste de costura real adicionado.
+- **Fallback vetorial coerente & cooldown (`embeddings.py` + `legal_rag.py`):** `OllamaEmbedder` agora preserva dimensão estabelecida na subida, levanta `TransientEmbeddingError` em falha de runtime (evitando comparar `1024-d` contra `768-d`), entra em cooldown (`30s`) e tenta recuperação automática. `LegalRagIndex._search_dense` mantém espaço de fallback `1024-d` coerente sob demanda.
+- **Event loop limpo (`audit_routes.py`):** `GET /api/v1/rag/buscar` passou a usar `await asyncio.to_thread(rag.search, ...)`.
+- **Cobertura por módulo crítico (`95 → 111 passed`, `89.45% → 94.47%`):** `ai_gateway.py` (`66% → 96%`), `pdf_extractor.py` (`42% → 97%`), `auth_repo.py` (`80% → 98%`), `auth_routes.py` (`89% → 93%`), `embeddings.py` (`82% → 90%`), `audit_graph.py` (`97%`), `clause_classifier.py` (`97%`).
+- **Evals discriminativos & holdout pequeno (`golden_dataset.json`, `55` casos):** `12` novas perguntas leigas (`subtipo: "leigo"`) expuseram honestamente o limite lexical (`BM25`/`RRF+hash`: `2/12`, `hash-ngram`: `0/12`, `RRF+nomic-embed-text`: `3/12`), travadas na catraca `FALHAS_CONHECIDAS` / `PISO_CONHECIDO = 50/60 (83.33%)`. Holdout ML agora reporta `Acc=33/36 (±2.8%/caso) | F1=0.91 | Shortcut=11/12`.
+- **Docs & Day 2:** risco residual de `Schemathesis` (`/api/v1/vistoria/comparar`) documentado em `docs/plano-de-testes.md` e separação explícita **Repositório/CI vs Operação Day 2** em `docs/checklist-release.md`.
+
 ## [1.2.0] — 2026-12-21
 
 Evolução de Engenharia de IA e Testes Avançados mantendo o Tier **`T3` + Condicional Multimodal** (zero `T4`: sem Airflow, MLflow server, Redis/Celery, Qdrant nem Kubernetes).

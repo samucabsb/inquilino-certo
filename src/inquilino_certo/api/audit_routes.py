@@ -131,7 +131,7 @@ async def buscar_base_legal(
 ) -> RagSearchResponse:
     rag = _rag(request)
     search_mode: SearchMode = mode
-    hits = rag.search(q, top_k=top_k, mode=search_mode)
+    hits = await asyncio.to_thread(rag.search, q, top_k=top_k, mode=search_mode)
     veredito = Verdict.CONFERE if hits else Verdict.DADOS_INSUFICIENTES
     return RagSearchResponse(
         veredito=veredito,
