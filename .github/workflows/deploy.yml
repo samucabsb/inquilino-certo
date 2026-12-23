@@ -85,7 +85,7 @@ jobs:
           fi
 
   deploy-staging:
-    name: Deploy Staging (Fly.io gru)
+    name: Deploy Staging (Fly.io iad)
     runs-on: ubuntu-24.04
     needs: [build-and-push]
     if: (github.event_name == 'workflow_dispatch' && inputs.deploy_staging) || vars.ENABLE_FLY_DEPLOY == 'true'
@@ -118,7 +118,7 @@ jobs:
             --timeout-s 60
 
   deploy-production:
-    name: Deploy Produção (Fly.io gru)
+    name: Deploy Produção (Fly.io iad)
     runs-on: ubuntu-24.04
     needs: [build-and-push, deploy-staging]
     if: >-

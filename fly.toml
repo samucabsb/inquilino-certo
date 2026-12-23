@@ -2,7 +2,7 @@
 # Build Once, Promote Many: o CD (.github/workflows/deploy.yml) publica a imagem no GHCR e promove
 # com `flyctl deploy --image ghcr.io/...:sha-<commit> --ha=false` (SQLite usa 1 volume único).
 app = "inquilino-certo"
-primary_region = "gru"
+primary_region = "iad"
 kill_timeout = "15s"
 
 [deploy]
