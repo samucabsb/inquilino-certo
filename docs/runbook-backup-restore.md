@@ -1,6 +1,6 @@
 # Runbook — Backup, Restore & Observabilidade OTLP (`T3`)
 
-Este runbook cobre operação **Day 2** do **Inquilino Certo** em Fly.io (`gru`, 1 máquina por ambiente, volume persistente `/data`, SQLite em modo WAL).
+Este runbook cobre operação **Day 2** do **Inquilino Certo** em Fly.io (`iad`, 1 máquina por ambiente, volume persistente `/data`, SQLite em modo WAL).
 
 - **RPO alvo:** `<= 24h` (snapshots diários nativos do volume Fly.io + backup lógico sob demanda).
 - **RTO alvo:** `<= 15 min` (restore de snapshot ou arquivo `.db` verificado + smoke check).
@@ -64,7 +64,7 @@ O comando valida:
 
 1. Identifique a imagem e o backup alvo validado (`--verify-only` OK).
 2. Pare a escrita (escale a máquina para 0 ou pause via `flyctl machine stop <ID> -a inquilino-certo`).
-3. Para **snapshot Fly.io**: crie volume restaurado com `flyctl volumes create ic_data --snapshot-id <SNAP_ID> --region gru --size 1` e redeploy com `--ha=false`.
+3. Para **snapshot Fly.io**: crie volume restaurado com `flyctl volumes create ic_data --snapshot-id <SNAP_ID> --region iad --size 1` e redeploy com `--ha=false`.
 4. Para **arquivo lógico `.db`**: substitua `/data/inquilino_certo.db` (remova `-wal` e `-shm` antigos), garanta permissão do usuário `appuser`:
    ```bash
    chown 10001:10001 /data/inquilino_certo.db

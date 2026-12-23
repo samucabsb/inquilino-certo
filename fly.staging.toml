@@ -1,7 +1,7 @@
 # Deploy de staging Fly.io (espelho de produção com volume isolado ic_data_staging).
 # Build Once, Promote Many: promovido com a mesma imagem GHCR sha-<commit> da produção.
 app = "inquilino-certo-staging"
-primary_region = "gru"
+primary_region = "iad"
 kill_timeout = "15s"
 
 [deploy]
