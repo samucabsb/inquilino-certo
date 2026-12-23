@@ -22,15 +22,23 @@ RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 appuser \
-    && useradd --uid 10001 --gid appuser --shell /usr/sbin/nologin --create-home appuser
+    && useradd --uid 10001 --gid appuser --shell /usr/sbin/nologin --create-home appuser \
+    && mkdir -p /data \
+    && chown -R 10001:10001 /data \
+    && chmod 700 /data
 
 WORKDIR /app
+ARG APP_COMMIT_SHA=dev
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HF_HUB_OFFLINE=1 \
     APP_ENV=production \
-    SQLITE_DB_PATH=/tmp/inquilino_certo.db \
+    APP_COMMIT_SHA=${APP_COMMIT_SHA} \
+    LLM_PROVIDER=stub \
+    EMBED_PROVIDER=hash \
+    LLM_MODE=on \
+    SQLITE_DB_PATH=/data/inquilino_certo.db \
     INDICES_SNAPSHOT_PATH=/app/data/indices_snapshot.json \
     STATIC_WEB_DIR=/app/static
 

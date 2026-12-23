@@ -227,6 +227,11 @@ jobs:
       - name: Build imagem de produção
         run: docker build -t inquilino-certo:ci .
 
+      - name: Validar non-root (UID 10001) e escrita em /data
+        run: |
+          docker run --rm --entrypoint sh inquilino-certo:ci -c \
+            "test \"\$(id -u)\" = '10001' && test -w /data && touch /data/.probe && rm /data/.probe"
+
       - name: Scan de vulnerabilidades (Trivy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
