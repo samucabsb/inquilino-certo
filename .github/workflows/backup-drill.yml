@@ -1,0 +1,66 @@
+# Drill mensal automatizado de Backup & Restore SQLite WAL (dados 100% sintéticos).
+# ZERO upload de artifacts em repositório público (LGPD / AppSec).
+name: Backup & Restore Drill (SQLite WAL)
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-drill:
+    name: Backup, SHA-256 & Restore Descartável
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências travadas
+        run: uv sync --frozen --group dev
+
+      - name: Gerar banco sintético, executar backup e validar restore
+        run: |
+          uv run python -c "
+          from pathlib import Path
+          from inquilino_certo.domain.models import SimulationKind, SimulationRecord, Verdict
+          from inquilino_certo.infrastructure.auth_repo import AuthRepository
+          from inquilino_certo.infrastructure.sqlite_repo import SqliteSimulationRepository
+          src = Path('/tmp/drill_src.db')
+          src.unlink(missing_ok=True)
+          sim_repo = SqliteSimulationRepository(src)
+          auth_repo = AuthRepository(src)
+          try:
+              user = auth_repo.create_user(email='drill@exemplo.com', password='SenhaDrillSintetica123!')
+              auth_repo.create_session(user_id=user.id)
+              sim_repo.save(SimulationRecord(
+                  id='drill-sim-1',
+                  kind=SimulationKind.REAJUSTE,
+                  veredito=Verdict.CONFERE,
+                  summary='Drill mensal sintetico',
+                  payload_json='{}',
+                  result_json='{}',
+                  created_at_utc='2026-12-23T00:00:00+00:00',
+                  idempotency_key='drill-key-1',
+                  user_id=user.id,
+                  payload_sha256='0' * 64,
+              ))
+          finally:
+              auth_repo.close()
+              sim_repo.close()
+          "
+          BAK_OUT=$(uv run python scripts/backup_sqlite.py --source /tmp/drill_src.db --output-dir /tmp/drill_backups --keep-days 14)
+          echo "$BAK_OUT"
+          BAK_FILE=$(ls /tmp/drill_backups/ic-backup-*.db | head -n 1)
+          VER_OUT=$(uv run python scripts/backup_sqlite.py --verify-only "$BAK_FILE")
+          echo "$VER_OUT"
+          {
+            echo "### Drill Mensal Backup & Restore SQLite WAL"
+            echo "- \`$BAK_OUT\`"
+            echo "- \`$VER_OUT\`"
+          } >> "$GITHUB_STEP_SUMMARY"

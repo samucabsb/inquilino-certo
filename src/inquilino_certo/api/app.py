@@ -40,6 +40,7 @@ from inquilino_certo.infrastructure.metrics import (
     HTTP_REQUEST_DURATION,
     HTTP_REQUESTS_TOTAL,
     configure_otel,
+    flush_otel,
 )
 from inquilino_certo.infrastructure.sqlite_repo import SqliteSimulationRepository
 
@@ -151,6 +152,7 @@ def create_app(
             legal_rag.close()
             auth_repo.close()
             repo.close()
+            flush_otel()
             logger.info("app_stopped", extra={"env": app_env, "commit_sha": commit_sha})
 
     is_local = app_env == "local"
