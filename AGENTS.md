@@ -1,7 +1,7 @@
 # AGENTS.md — Inquilino Certo
 
 Projeto solo de auditoria neutra de contratos de aluguel e encargos locatícios (PT-BR).
-**Tier atual:** `T3` + condicional Multimodal (`v1.2.1` — motor determinístico + RAG híbrido BM25/numpy/RRF sobre `108` arts SHA-256 + grafo multiagente paralelo 4 nós com `ClauseRiskTopic` `Literal` + classificador ML calibrado `numpy`/`.sha256` + AI Gateway fail-closed com `LLM_MODE=off|shadow|on` + Auth Argon2id + Vistoria EXIF-stripper/BoundedSemaphore + OTel spans/`/metrics` + evals Nível 1/2 + React/TS + SQLite WAL).
+**Tier atual:** `T3` + condicional Multimodal (`v1.2.1` + Day 2 — motor determinístico + RAG híbrido BM25/numpy/RRF sobre `108` arts SHA-256 + grafo multiagente paralelo 4 nós com `ClauseRiskTopic` `Literal` + classificador ML calibrado `numpy`/`.sha256` + AI Gateway fail-closed com guarda `qwen2.5vl*` e `LLM_MODE=off|shadow|on` + Auth Argon2id + Vistoria EXIF-stripper/BoundedSemaphore + OTel spans/`/metrics`/OTLP opcional + CD GHCR→Fly.io `iad` + rollback/backup SQLite WAL + evals Nível 1/2 + React/TS + SQLite WAL).
 **Vereditos neutros:** `Confere` | `Diverge` | `Dados insuficientes`. Nunca promete causa ganha nem substitui advogado.
 
 ## Comandos exatos

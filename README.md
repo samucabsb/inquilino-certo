@@ -4,7 +4,7 @@ Ferramenta web em português (BR) para conferir **reajuste anual de aluguel**, *
 
 > **Aviso legal:** o **Inquilino Certo** oferece apoio informativo com base na Lei do Inquilinato (Lei nº 8.245/1991, texto compilado vigente) e no Código Civil (incluindo Condomínio Edilício arts. 1.331–1.358). **Não promete causa ganha, não emite laudo pericial nem substitui advogado.**
 
-- **Versão atual:** **`1.2.1`** — Tier **`T3` + Condicional Multimodal** (Fases 1, 2, 3 e evolução IA/QA `v1.2.x` concluídas).
+- **Versão atual:** **`1.2.1`** — Tier **`T3` + Condicional Multimodal** (Day 2 em produção real no Fly.io `iad`: [`https://inquilino-certo.fly.dev`](https://inquilino-certo.fly.dev)).
 - **Modelos & licenças locais:** `nomic-embed-text` (~274 MB, **Apache-2.0**, uso comercial permitido) e `qwen2.5vl:3b` (~2,98 GB, **Qwen Research License**, apenas pesquisa/eval local); `groq` opcional *fail-closed*; `stub` determinístico em CI/`k6`/fuzzing.
 
 ## Arquitetura (runtime `v1.2.1`)
@@ -59,5 +59,5 @@ Veja [`.env.example`](.env.example). Em produção (`APP_ENV=production`), `/doc
 ## Documentação e governança (Diátaxis)
 - **Specs & ADRs:** [`specs/proposal.md`](specs/proposal.md), [`specs/spec.md`](specs/spec.md), [`specs/phase2-spec.md`](specs/phase2-spec.md), [`specs/phase3-spec.md`](specs/phase3-spec.md), [`specs/phase4-spec.md`](specs/phase4-spec.md), [`specs/adr/`](specs/adr/)
 - **Segurança & LGPD:** [`SECURITY.md`](SECURITY.md), [`CODEOWNERS`](CODEOWNERS), [`docs/ripd.md`](docs/ripd.md)
-- **QA & Release:** [`docs/plano-de-testes.md`](docs/plano-de-testes.md), [`docs/checklist-release.md`](docs/checklist-release.md), [`CHANGELOG.md`](CHANGELOG.md)
+- **QA, Day 2 & Release:** [`docs/plano-de-testes.md`](docs/plano-de-testes.md), [`docs/checklist-release.md`](docs/checklist-release.md), [`docs/runbook-backup-restore.md`](docs/runbook-backup-restore.md), [`docs/drills/2026-12-rollback-restore-drill.md`](docs/drills/2026-12-rollback-restore-drill.md), [`docs/roteiro-usabilidade.md`](docs/roteiro-usabilidade.md), [`CHANGELOG.md`](CHANGELOG.md)
 - **Snapshots verificados (SHA-256):** [`data/indices_snapshot.json`](data/indices_snapshot.json), [`data/legal_corpus.json`](data/legal_corpus.json) (`108` artigos compilados vigentes do Planalto) e [`data/clause_classifier.json`](data/clause_classifier.json) (`49,5 KB` com `.sha256` obrigatório)
