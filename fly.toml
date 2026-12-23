@@ -1,19 +1,24 @@
-# Configuração de deploy PaaS gerenciado — Fly.io (1 container non-root)
-# Antes de publicar: flyctl auth login && flyctl deploy
+# Deploy de produção Fly.io (1 máquina, non-root UID 10001, volume SQLite WAL persistente).
+# Build Once, Promote Many: o CD (.github/workflows/deploy.yml) publica a imagem no GHCR e promove
+# com `flyctl deploy --image ghcr.io/...:sha-<commit> --ha=false` (SQLite usa 1 volume único).
 app = "inquilino-certo"
 primary_region = "gru"
+kill_timeout = "15s"
 
-[build]
-  dockerfile = "Dockerfile"
+[deploy]
+  strategy = "immediate"
 
 [env]
   APP_ENV = "production"
   LLM_PROVIDER = "stub"
+  LLM_MODE = "on"
+  EMBED_PROVIDER = "hash"
   SQLITE_DB_PATH = "/data/inquilino_certo.db"
   INDICES_SNAPSHOT_PATH = "/app/data/indices_snapshot.json"
   LEGAL_CORPUS_PATH = "/app/data/legal_corpus.json"
   STATIC_WEB_DIR = "/app/static"
   CORS_ORIGINS = "https://inquilino-certo.fly.dev"
+  TRUST_FLY_CLIENT_IP = "true"
 
 [mounts]
   source = "ic_data"
@@ -27,7 +32,7 @@ primary_region = "gru"
   min_machines_running = 0
 
   [[http_service.checks]]
-    grace_period = "10s"
+    grace_period = "20s"
     interval = "30s"
     method = "GET"
     timeout = "5s"

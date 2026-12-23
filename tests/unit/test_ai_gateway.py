@@ -16,6 +16,7 @@ from inquilino_certo.infrastructure.ai_gateway import (
     AIGateway,
     AIGatewayConfig,
     AIGatewayError,
+    ExternalLLMForbiddenError,
     PromptIntegrityError,
     load_verified_prompts,
 )
@@ -279,3 +280,29 @@ def test_load_verified_prompts_failures(tmp_path: Path) -> None:
     )
     loaded = load_verified_prompts(manifest)
     assert loaded["p"][1] == valid_sha
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+@pytest.mark.parametrize(
+    ("model", "vision_model"),
+    [
+        ("llama3.2:3b", "qwen2.5vl:3b"),
+        ("Qwen2.5VL:7b", "llava:7b"),
+    ],
+)
+def test_qwen25vl_blocked_outside_local_with_ollama(
+    env: str, model: str, vision_model: str
+) -> None:
+    with pytest.raises(ExternalLLMForbiddenError, match="não comercial"):
+        AIGateway(_cfg(provider="ollama", env=env, model=model, vision_model=vision_model))
+
+
+def test_qwen25vl_allowed_local_or_stub_and_other_ollama_model_allowed() -> None:
+    gw_local = AIGateway(_cfg(provider="ollama", env="local", vision_model="qwen2.5vl:3b"))
+    gw_stub = AIGateway(_cfg(provider="stub", env="production", vision_model="qwen2.5vl:3b"))
+    gw_other = AIGateway(
+        _cfg(provider="ollama", env="production", model="llama3.2:3b", vision_model="llava:7b")
+    )
+    assert gw_local.config.provider == "ollama"
+    assert gw_stub.config.provider == "stub"
+    assert gw_other.config.provider == "ollama"

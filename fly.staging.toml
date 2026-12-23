@@ -1,0 +1,42 @@
+# Deploy de staging Fly.io (espelho de produção com volume isolado ic_data_staging).
+# Build Once, Promote Many: promovido com a mesma imagem GHCR sha-<commit> da produção.
+app = "inquilino-certo-staging"
+primary_region = "gru"
+kill_timeout = "15s"
+
+[deploy]
+  strategy = "immediate"
+
+[env]
+  APP_ENV = "staging"
+  LLM_PROVIDER = "stub"
+  LLM_MODE = "on"
+  EMBED_PROVIDER = "hash"
+  SQLITE_DB_PATH = "/data/inquilino_certo.db"
+  INDICES_SNAPSHOT_PATH = "/app/data/indices_snapshot.json"
+  LEGAL_CORPUS_PATH = "/app/data/legal_corpus.json"
+  STATIC_WEB_DIR = "/app/static"
+  CORS_ORIGINS = "https://inquilino-certo-staging.fly.dev"
+  TRUST_FLY_CLIENT_IP = "true"
+
+[mounts]
+  source = "ic_data_staging"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health/ready"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

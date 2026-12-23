@@ -12,7 +12,6 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -22,6 +21,15 @@ from inquilino_certo.infrastructure.metrics import (
     AI_CACHE_HITS_TOTAL,
     AI_GUARDRAIL_BLOCKS_TOTAL,
     AI_TOKENS_TOTAL,
+)
+from inquilino_certo.infrastructure.prompt_loader import (
+    PromptIntegrityError as PromptIntegrityError,
+)
+from inquilino_certo.infrastructure.prompt_loader import (
+    load_prompt as load_prompt,
+)
+from inquilino_certo.infrastructure.prompt_loader import (
+    load_verified_prompts as load_verified_prompts,
 )
 
 _tracer = trace.get_tracer("inquilino_certo.ai_gateway")
@@ -92,37 +100,6 @@ class GatewayResult:
     tokens_out: int
 
 
-class PromptIntegrityError(RuntimeError):
-    """Prompt divergente do hash SHA-256 congelado em versao_congelada.json."""
-
-
-def load_prompt(path: Path) -> tuple[str, str]:
-    text = path.read_text(encoding="utf-8")
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    return text, digest
-
-
-def load_verified_prompts(manifest_path: Path) -> dict[str, tuple[str, str]]:
-    """Carrega prompts 1× no lifespan e valida SHA-256 contra versao_congelada.json."""
-    if not manifest_path.is_file():
-        raise PromptIntegrityError(f"Manifesto de prompts não encontrado: {manifest_path}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    entries = manifest.get("prompts", {})
-    loaded: dict[str, tuple[str, str]] = {}
-    for name, meta in entries.items():
-        prompt_path = Path(str(meta["file"]))
-        if not prompt_path.is_file():
-            raise PromptIntegrityError(f"Prompt ausente: {prompt_path}")
-        text, actual_sha = load_prompt(prompt_path)
-        expected_sha = str(meta["sha256"])
-        if actual_sha != expected_sha:
-            raise PromptIntegrityError(
-                f"Hash SHA-256 inválido para prompt '{name}': {actual_sha} != {expected_sha}"
-            )
-        loaded[str(name)] = (text, actual_sha)
-    return loaded
-
-
 class AIGateway:
     def __init__(
         self,
@@ -181,6 +158,19 @@ class AIGateway:
             raise ExternalLLMForbiddenError(
                 "Provedor externo 'groq' bloqueado (fail-closed) fora de ambiente local "
                 "sem ALLOW_EXTERNAL_LLM=true e LLM_ZDR_CONFIRMED=true."
+            )
+        if (
+            self.config.provider == "ollama"
+            and self.config.env != "local"
+            and (
+                self.config.model.lower().startswith("qwen2.5vl")
+                or self.config.vision_model.lower().startswith("qwen2.5vl")
+            )
+        ):
+            AI_GUARDRAIL_BLOCKS_TOTAL.labels(reason="non_commercial_model").inc()
+            raise ExternalLLMForbiddenError(
+                "Modelo 'qwen2.5vl' possui licença não comercial e é bloqueado "
+                "fora de ambiente local."
             )
 
     def _check_quota_and_circuit(self) -> None:

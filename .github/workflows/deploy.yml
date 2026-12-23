@@ -1,0 +1,179 @@
+# CD Inquilino Certo (Build Once, Promote Many: GHCR -> Fly.io staging -> Fly.io prod).
+# Todas as Actions pinadas por SHA-40 real verificado via `git ls-remote`.
+name: Deploy (GHCR + Fly.io)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: "Promover imagem para staging (Fly.io)"
+        type: boolean
+        default: true
+      deploy_production:
+        description: "Promover imagem para produção (Fly.io)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    name: Build, Smoke /data, Trivy & Push GHCR
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_ref: ${{ steps.meta.outputs.image_ref }}
+      commit_sha: ${{ steps.meta.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Calcular tag imutável da imagem
+        id: meta
+        run: |
+          REPO_LOWER="${GITHUB_REPOSITORY,,}"
+          IMAGE_REF="ghcr.io/${REPO_LOWER}:sha-${GITHUB_SHA}"
+          echo "image_ref=${IMAGE_REF}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "repo_lower=${REPO_LOWER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build imagem única (Build Once, Promote Many)
+        run: |
+          docker build \
+            --build-arg APP_COMMIT_SHA="${{ steps.meta.outputs.commit_sha }}" \
+            -t "${{ steps.meta.outputs.image_ref }}" \
+            .
+
+      - name: Validar non-root (UID 10001) e escrita em /data
+        run: |
+          docker run --rm --entrypoint sh "${{ steps.meta.outputs.image_ref }}" -c \
+            "test \"\$(id -u)\" = '10001' && test -w /data && touch /data/.probe && rm /data/.probe"
+
+      - name: Scan de vulnerabilidades antes do push (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image_ref }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Login no GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagem imutável no GHCR
+        run: |
+          docker push "${{ steps.meta.outputs.image_ref }}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_REF="ghcr.io/${{ steps.meta.outputs.repo_lower }}:${GITHUB_REF_NAME}"
+            docker tag "${{ steps.meta.outputs.image_ref }}" "${TAG_REF}"
+            docker push "${TAG_REF}"
+          fi
+
+  deploy-staging:
+    name: Deploy Staging (Fly.io gru)
+    runs-on: ubuntu-24.04
+    needs: [build-and-push]
+    if: (github.event_name == 'workflow_dispatch' && inputs.deploy_staging) || vars.ENABLE_FLY_DEPLOY == 'true'
+    environment:
+      name: staging
+      url: https://inquilino-certo-staging.fly.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1
+
+      - name: Deploy imagem GHCR em staging (single machine SQLite WAL)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          test -n "${FLY_API_TOKEN}" || { echo "ERRO: secret FLY_API_TOKEN ausente no environment staging."; exit 1; }
+          flyctl deploy \
+            --config fly.staging.toml \
+            --image "${{ needs.build-and-push.outputs.image_ref }}" \
+            --ha=false \
+            --env "APP_COMMIT_SHA=${{ needs.build-and-push.outputs.commit_sha }}" \
+            --yes
+
+      - name: Smoke pós-deploy em staging
+        run: |
+          python3 scripts/smoke_deploy.py \
+            --base-url "https://inquilino-certo-staging.fly.dev" \
+            --expected-sha "${{ needs.build-and-push.outputs.commit_sha }}" \
+            --expected-env "staging" \
+            --timeout-s 60
+
+  deploy-production:
+    name: Deploy Produção (Fly.io gru)
+    runs-on: ubuntu-24.04
+    needs: [build-and-push, deploy-staging]
+    if: >-
+      !cancelled() &&
+      needs.build-and-push.result == 'success' &&
+      (needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped') &&
+      ((github.event_name == 'workflow_dispatch' && inputs.deploy_production) ||
+       (vars.ENABLE_FLY_DEPLOY == 'true' && startsWith(github.ref, 'refs/tags/v')))
+    environment:
+      name: production
+      url: https://inquilino-certo.fly.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1
+
+      - name: Capturar imagem anterior para rollback automático
+        id: prev
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          test -n "${FLY_API_TOKEN}" || { echo "ERRO: secret FLY_API_TOKEN ausente no environment production."; exit 1; }
+          PREV_IMAGE=$(flyctl status --app inquilino-certo --json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); imgs=d.get('Machines',[]); print(imgs[0].get('config',{}).get('image','') if imgs else '')" || true)
+          echo "prev_image=${PREV_IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "Imagem anterior detectada: ${PREV_IMAGE:-nenhuma}"
+
+      - name: Promover mesma imagem GHCR para produção
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl deploy \
+            --config fly.toml \
+            --image "${{ needs.build-and-push.outputs.image_ref }}" \
+            --ha=false \
+            --env "APP_COMMIT_SHA=${{ needs.build-and-push.outputs.commit_sha }}" \
+            --yes
+
+      - name: Smoke pós-deploy em produção
+        id: smoke
+        run: |
+          python3 scripts/smoke_deploy.py \
+            --base-url "https://inquilino-certo.fly.dev" \
+            --expected-sha "${{ needs.build-and-push.outputs.commit_sha }}" \
+            --expected-env "production" \
+            --timeout-s 60
+
+      - name: Rollback automático se smoke de produção falhar
+        if: failure() && steps.smoke.outcome == 'failure' && steps.prev.outputs.prev_image != ''
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          PREV_IMAGE: ${{ steps.prev.outputs.prev_image }}
+        run: |
+          echo "Smoke falhou — revertendo para ${PREV_IMAGE}"
+          flyctl deploy \
+            --config fly.toml \
+            --image "${PREV_IMAGE}" \
+            --ha=false \
+            --yes
