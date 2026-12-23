@@ -1,0 +1,121 @@
+# Rollback operacional Day 2 (GHCR + Fly.io).
+# Actions 100% pinadas por SHA-40 real verificado via `git ls-remote`.
+name: Rollback (GHCR + Fly.io)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente alvo"
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+      target_image:
+        description: "Imagem GHCR alvo (ex: ghcr.io/samucabsb/inquilino-certo:sha-<40hex>). Vazio em dry_run apenas lista."
+        type: string
+        default: ""
+        required: false
+      dry_run:
+        description: "Apenas listar últimas 10 tags GHCR e imagem ativa sem alterar o ambiente"
+        type: boolean
+        default: true
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  rollback:
+    name: Rollback / Inspecionar Releases (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1
+
+      - name: Listar últimas 10 imagens sha-* no GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          {
+            echo "### Últimas 10 imagens GHCR (\`inquilino-certo\`)"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if RAW=$(gh api "/users/${REPO_OWNER}/packages/container/inquilino-certo/versions?per_page=30" 2>/dev/null); then
+            echo "$RAW" | python3 -c "
+          import json, sys
+          versions = json.load(sys.stdin)
+          rows = []
+          for v in versions:
+              tags = v.get('metadata', {}).get('container', {}).get('tags', [])
+              sha_tags = [t for t in tags if t.startswith('sha-') or t.startswith('v')]
+              if sha_tags:
+                  rows.append((', '.join(sha_tags), v.get('created_at', '')))
+          print('| Tag | Publicada em |')
+          print('| --- | --- |')
+          for tag, ts in rows[:10]:
+              print(f'| \`ghcr.io/samucabsb/inquilino-certo:{tag}\` | {ts} |')
+          if not rows:
+              print('| _(nenhuma tag sha-*/v* encontrada)_ | - |')
+          " >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "_Pacote GHCR ainda não publicado ou sem permissão de leitura._" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Inspecionar imagem ativa no Fly.io
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          if [ "${TARGET_ENV}" = "production" ]; then
+            APP="inquilino-certo"
+          else
+            APP="inquilino-certo-staging"
+          fi
+          {
+            echo ""
+            echo "### Imagem ativa no Fly.io (\`${APP}\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "_FLY_API_TOKEN não configurado neste environment._" >> "$GITHUB_STEP_SUMMARY"
+          elif CURRENT=$(flyctl status --app "${APP}" --json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); m=d.get('Machines',[]); print(m[0].get('config',{}).get('image','desconhecida') if m else 'sem máquina')" 2>/dev/null); then
+            echo "- Atual: \`${CURRENT}\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "_Não foi possível consultar status do app \`${APP}\`._" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Executar rollback e smoke pós-rollback
+        if: ${{ !inputs.dry_run }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          TARGET_ENV: ${{ inputs.environment }}
+          TARGET_IMAGE: ${{ inputs.target_image }}
+        run: |
+          test -n "${FLY_API_TOKEN}" || { echo "ERRO: FLY_API_TOKEN ausente no environment ${TARGET_ENV}."; exit 1; }
+          if ! [[ "${TARGET_IMAGE}" =~ ^ghcr\.io/samucabsb/inquilino-certo:(sha-[0-9a-f]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "ERRO: target_image inválida. Use ghcr.io/samucabsb/inquilino-certo:sha-<40hex> ou :vX.Y.Z"
+            exit 1
+          fi
+          if [ "${TARGET_ENV}" = "production" ]; then
+            CFG="fly.toml"
+            BASE_URL="https://inquilino-certo.fly.dev"
+          else
+            CFG="fly.staging.toml"
+            BASE_URL="https://inquilino-certo-staging.fly.dev"
+          fi
+          TAG="${TARGET_IMAGE##*:}"
+          DEPLOY_ARGS=(--config "${CFG}" --image "${TARGET_IMAGE}" --ha=false --yes)
+          SMOKE_ARGS=(--base-url "${BASE_URL}" --expected-env "${TARGET_ENV}" --timeout-s 60)
+          if [[ "${TAG}" == sha-* ]]; then
+            EXPECTED_SHA="${TAG#sha-}"
+            DEPLOY_ARGS+=(--env "APP_COMMIT_SHA=${EXPECTED_SHA}")
+            SMOKE_ARGS+=(--expected-sha "${EXPECTED_SHA}")
+          fi
+          flyctl deploy "${DEPLOY_ARGS[@]}"
+          python3 scripts/smoke_deploy.py "${SMOKE_ARGS[@]}"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rollback aplicado e smoke **OK**: \`${TARGET_IMAGE}\` em \`${TARGET_ENV}\`." >> "$GITHUB_STEP_SUMMARY"

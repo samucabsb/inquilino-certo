@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from prometheus_client import Counter, Histogram
 
 HTTP_REQUESTS_TOTAL = Counter(
@@ -44,17 +48,41 @@ VISTORIA_SEMAPHORE_REJECTED_TOTAL = Counter(
 _OTEL_CONFIGURED = False
 
 
-def configure_otel(*, service_name: str = "inquilino-certo", env: str = "local") -> None:
-    """Configura TracerProvider local para spans (http.request, rag.search, ai.complete_json).
+def build_tracer_provider(
+    *,
+    service_name: str = "inquilino-certo",
+    env: str = "local",
+    otlp_endpoint: str | None = None,
+) -> TracerProvider:
+    """Cria TracerProvider; ativa OTLP HTTP somente quando ``otlp_endpoint`` é informado."""
+    resource = Resource.create({"service.name": service_name, "deployment.environment": env})
+    provider = TracerProvider(resource=resource)
+    cleaned_endpoint = (otlp_endpoint or "").strip()
+    if cleaned_endpoint:
+        # OTLPSpanExporter lê OTEL_EXPORTER_OTLP_HEADERS automaticamente do ambiente.
+        exporter = OTLPSpanExporter(endpoint=cleaned_endpoint)
+        provider.add_span_processor(BatchSpanProcessor(exporter))
+    return provider
 
-    Nota (anti-overengineering): sem exporter OTLP embutido ainda — spans operam em
-    memória até que haja um collector real (gatilho: adicionar exporter OTLP quando
-    ``OTEL_EXPORTER_OTLP_ENDPOINT`` passar a ser provisionado em staging/produção).
-    """
+
+def configure_otel(*, service_name: str = "inquilino-certo", env: str = "local") -> None:
+    """Configura TracerProvider global; sem env OTLP, opera em memória (zero rede offline)."""
     global _OTEL_CONFIGURED
     if _OTEL_CONFIGURED:
         return
-    resource = Resource.create({"service.name": service_name, "deployment.environment": env})
-    provider = TracerProvider(resource=resource)
+    endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip() or None
+    provider = build_tracer_provider(
+        service_name=service_name,
+        env=env,
+        otlp_endpoint=endpoint,
+    )
     trace.set_tracer_provider(provider)
     _OTEL_CONFIGURED = True
+
+
+def flush_otel(*, timeout_millis: int = 3000) -> bool:
+    """Descarrega spans pendentes no shutdown/SIGTERM sem matar o provider global de testes."""
+    provider = trace.get_tracer_provider()
+    if isinstance(provider, TracerProvider):
+        return bool(provider.force_flush(timeout_millis=timeout_millis))
+    return True
