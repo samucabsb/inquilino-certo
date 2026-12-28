@@ -74,7 +74,7 @@ describe("App — 4 estados e acessibilidade", () => {
     fetchMock.mockReset();
   });
 
-  it("exibe aviso legal neutro e estado de sucesso ao conferir reajuste", async () => {
+  it("exibe aviso legal neutro e selo informativo quando boleto não é informado", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -87,7 +87,84 @@ describe("App — 4 estados e acessibilidade", () => {
     await waitFor(() => {
       expect(screen.getByText(/2\.606,50/)).toBeInTheDocument();
     });
-    expect(screen.getByRole("region", { name: /resultado: confere/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: /resultado: cálculo informativo/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("destaca campo inválido sem mostrar Tentar novamente em erro de validação", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const input = screen.getByLabelText(/aluguel atual/i);
+    await user.clear(input);
+    await user.type(input, "invalido");
+    await user.click(screen.getByRole("button", { name: /conferir reajuste/i }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/aluguel atual válido/i);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("button", { name: /tentar novamente/i })).not.toBeInTheDocument();
+  });
+
+  it("exibe Confere quando valor cobrado no boleto é informado", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementationOnce((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Sem sessão." }), { status: 401 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: "Sem sessão." }), { status: 401 }));
+      }
+      if (url.includes("/api/v1/indices")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              version: "2026-11",
+              fonte: "BCB",
+              coletado_em_utc: "2026-12-20T00:00:00Z",
+              sha256: "abcdef0123456789",
+              series_disponiveis: { IPCA: ["2025-01"], "IGP-M": ["2025-01"] },
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            simulacao_id: "sim-boleto",
+            veredito: "Confere",
+            indice: "IPCA",
+            snapshot_version: "2026-11",
+            snapshot_sha256: "abcdef0123456789",
+            aluguel_atual_cents: 250000,
+            novo_aluguel_cents: 260650,
+            valor_cobrado_cents: 260650,
+            diferenca_cents: 0,
+            fator_acumulado: "1.0426",
+            variacao_acumulada_percentual: "4.2600",
+            aplicou_deflacao: false,
+            memoria_mensal: [],
+            competencias_ausentes: [],
+            observacoes: ["Valor cobrado confere com o cálculo."],
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+
+    render(<App />);
+    const panel = screen.getByRole("tabpanel", { name: /reajuste/i });
+    await user.type(within(panel).getByLabelText(/valor cobrado no boleto/i), "2606,50");
+    await user.click(within(panel).getByRole("button", { name: /conferir reajuste/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: /resultado: confere/i })).toBeInTheDocument();
+    });
   });
 
   it("exibe estado de erro acionável (RFC 9457) quando API falha", async () => {

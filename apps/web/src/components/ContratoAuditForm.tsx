@@ -100,17 +100,17 @@ export function ContratoAuditForm({ onSuccess }: ContratoAuditFormProps) {
   return (
     <div className="panel">
       <div>
-        <h2 className="panel-title">Auditar contrato (texto ou PDF nativo)</h2>
+        <h2 className="panel-title">Auditar contrato (texto ou PDF)</h2>
         <p className="panel-desc">
-          Dados pessoais (CPF/e-mail/telefone) são mascarados em memória. Nenhum PDF bruto é salvo.
-          O parecer exige sua confirmação antes de ser emitido.
+          Dados pessoais (CPF/e-mail/telefone) são mascarados em memória. Nenhum PDF é salvo. O
+          parecer exige sua confirmação antes de ser emitido.
         </p>
       </div>
 
       {stage === "input" && (
         <form onSubmit={(e) => void handleExtract(e)} className="form-grid" noValidate>
           <div className="field field-full">
-            <label htmlFor="contrato-pdf">PDF nativo do contrato (opcional, máx. 5 MB)</label>
+            <label htmlFor="contrato-pdf">PDF com texto selecionável (opcional, máx. 5 MB)</label>
             <input
               id="contrato-pdf"
               type="file"
@@ -139,9 +139,9 @@ export function ContratoAuditForm({ onSuccess }: ContratoAuditFormProps) {
       {stage === "confirm" && extracted && (
         <form onSubmit={(e) => void handleAudit(e)} className="form-grid" noValidate>
           <div className="field-full state-box" role="status">
-            <strong>Etapa de confirmação humana (HITL)</strong>
+            <strong>Etapa de confirmação humana</strong>
             <span>
-              Revise os campos antes do parecer. PII mascarados:{" "}
+              Revise os campos antes do parecer. Dados pessoais protegidos:{" "}
               <strong>{extracted.pii_mascarados}</strong>.
             </span>
             {extracted.texto_truncado && (
@@ -198,12 +198,12 @@ export function ContratoAuditForm({ onSuccess }: ContratoAuditFormProps) {
           <VerdictCard
             veredito={result.veredito}
             headlineLabel="Achados verificados"
-            headlineValue={`${result.achados.length} item(ns)`}
+            headlineValue={`${result.achados.length} ${result.achados.length === 1 ? "item" : "itens"}`}
             metrics={[
               { label: "Aluguel confirmado", value: aluguel.trim() ? formatCents(parseBrlToCents(aluguel) ?? 0) : "—" },
               { label: "Citações legais", value: String(result.evidencias_legais.length) },
-              { label: "Provedor síntese", value: result.provider_usado },
-              { label: "PII mascarados", value: String(result.pii_mascarados) },
+              { label: "Tipo de análise", value: result.provider_usado === "stub" || result.provider_usado === "deterministic_fallback" ? "Análise determinística" : result.provider_usado },
+              { label: "Dados pessoais protegidos", value: String(result.pii_mascarados) },
             ]}
             observacoes={result.observacoes}
           >

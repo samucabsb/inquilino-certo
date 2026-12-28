@@ -66,7 +66,41 @@ def _parse_verdict(raw: str) -> Verdict:
     return Verdict.DADOS_INSUFICIENTES
 
 
-@router.post("/comparar", response_model=VistoriaResponse)
+@router.post(
+    "/comparar",
+    response_model=VistoriaResponse,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["entrada", "saida"],
+                        "properties": {
+                            "ambiente": {
+                                "type": "array",
+                                "items": {"type": "string", "maxLength": 80},
+                            },
+                            "observacao": {
+                                "type": "array",
+                                "items": {"type": "string", "maxLength": 500},
+                            },
+                            "entrada": {
+                                "type": "array",
+                                "items": {"type": "string", "format": "binary"},
+                            },
+                            "saida": {
+                                "type": "array",
+                                "items": {"type": "string", "format": "binary"},
+                            },
+                        },
+                    }
+                }
+            },
+        }
+    },
+)
 async def comparar_vistoria(request: Request) -> Response:
     content_length_raw = request.headers.get("content-length")
     if content_length_raw is not None:

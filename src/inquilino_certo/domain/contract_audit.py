@@ -278,11 +278,13 @@ def audit_contract_deterministic(
             AuditFinding(
                 tema="Aluguel e prazo",
                 veredito=Verdict.CONFERE,
-                detalhe=f"Prazo confirmado de {prazo_meses} mês(es).",
+                detalhe=(
+                    f"Prazo confirmado de {prazo_meses} {'mês' if prazo_meses == 1 else 'meses'}."
+                ),
                 citacao_sugerida="Lei nº 8.245/1991, art. 17",
             )
         )
-        queries.append("aluguel moeda estrangeira convencao")
+        queries.append("aluguel moeda estrangeira art 17")
 
     if multa_base_alugueis is not None:
         queries.append("multa proporcional rescisao transferencia")

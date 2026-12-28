@@ -5,6 +5,8 @@ interface MetricItem {
   value: string;
 }
 
+type VerdictVariant = "confere" | "diverge" | "insuf" | "info";
+
 interface VerdictCardProps {
   veredito: Verdict;
   headlineLabel: string;
@@ -12,10 +14,16 @@ interface VerdictCardProps {
   metrics: MetricItem[];
   observacoes: string[];
   snapshotInfo?: string;
+  badgeText?: string;
+  variantOverride?: VerdictVariant;
   children?: React.ReactNode;
 }
 
-function verdictClass(veredito: Verdict): string {
+function verdictClass(veredito: Verdict, variantOverride?: VerdictVariant): string {
+  if (variantOverride === "info") return "verdict-card verdict-info";
+  if (variantOverride === "confere") return "verdict-card verdict-confere";
+  if (variantOverride === "diverge") return "verdict-card verdict-diverge";
+  if (variantOverride === "insuf") return "verdict-card verdict-insuf";
   if (veredito === "Confere") return "verdict-card verdict-confere";
   if (veredito === "Diverge") return "verdict-card verdict-diverge";
   return "verdict-card verdict-insuf";
@@ -28,16 +36,19 @@ export function VerdictCard({
   metrics,
   observacoes,
   snapshotInfo,
+  badgeText,
+  variantOverride,
   children,
 }: VerdictCardProps) {
+  const badgeLabel = badgeText ?? veredito;
   return (
     <section
-      className={verdictClass(veredito)}
+      className={verdictClass(veredito, variantOverride)}
       aria-live="polite"
-      aria-label={`Resultado: ${veredito}`}
+      aria-label={`Resultado: ${badgeLabel}`}
     >
       <div className="verdict-header">
-        <span className="verdict-badge">{veredito}</span>
+        <span className="verdict-badge">{badgeLabel}</span>
         <div>
           <span className="metric-label">{headlineLabel}: </span>
           <span className="verdict-value">{headlineValue}</span>

@@ -619,6 +619,50 @@
         ],
         "summary": "Comparar Vistoria",
         "operationId": "comparar_vistoria_api_v1_vistoria_comparar_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "ambiente": {
+                    "items": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "type": "array"
+                  },
+                  "observacao": {
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "type": "array"
+                  },
+                  "entrada": {
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "type": "array"
+                  },
+                  "saida": {
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "entrada",
+                  "saida"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",

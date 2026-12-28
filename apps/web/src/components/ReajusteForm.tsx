@@ -17,12 +17,16 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
 
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "success">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorSource, setErrorSource] = useState<"validation" | "api" | null>(null);
+  const [invalidField, setInvalidField] = useState<"aluguel" | "cobrado" | null>(null);
   const [result, setResult] = useState<ReajusteResponse | null>(null);
 
   async function executar() {
     const aluguelCents = parseBrlToCents(aluguel);
     if (aluguelCents === null || aluguelCents <= 0) {
       setStatus("error");
+      setErrorSource("validation");
+      setInvalidField("aluguel");
       setErrorMsg("Informe um aluguel atual válido em reais (maior que R$ 0,00).");
       return;
     }
@@ -30,12 +34,16 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
     const cobradoCents = cobrado.trim() ? parseBrlToCents(cobrado) : null;
     if (cobrado.trim() && cobradoCents === null) {
       setStatus("error");
+      setErrorSource("validation");
+      setInvalidField("cobrado");
       setErrorMsg("Valor cobrado inválido. Use formato como 2650,00.");
       return;
     }
 
     setStatus("loading");
     setErrorMsg(null);
+    setErrorSource(null);
+    setInvalidField(null);
     try {
       const response = await calcularReajusteApi(
         {
@@ -53,6 +61,7 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
       onSuccess();
     } catch (err) {
       setStatus("error");
+      setErrorSource("api");
       setErrorMsg(
         err instanceof ApiError ? err.message : "Erro inesperado ao calcular reajuste.",
       );
@@ -64,13 +73,16 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
     void executar();
   }
 
+  const isInformativeOnly =
+    result !== null && result.valor_cobrado_cents === null && result.veredito === "Confere";
+
   return (
     <div className="panel">
       <div>
         <h2 className="panel-title">Reajuste anual de aluguel</h2>
         <p className="panel-desc">
-          Calcula o fator composto em Decimal usando o snapshot oficial BCB (IPCA / IGP-M)
-          verificado por SHA-256.
+          Calcula o reajuste acumulado usando índices oficiais (IPCA ou IGP-M) e mostra a memória
+          mês a mês.
         </p>
       </div>
 
@@ -81,7 +93,12 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
             id="reajuste-aluguel"
             inputMode="decimal"
             value={aluguel}
-            onChange={(e) => setAluguel(e.target.value)}
+            aria-invalid={invalidField === "aluguel"}
+            className={invalidField === "aluguel" ? "input-invalid" : undefined}
+            onChange={(e) => {
+              setAluguel(e.target.value);
+              if (invalidField === "aluguel") setInvalidField(null);
+            }}
             required
           />
         </div>
@@ -93,13 +110,13 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
             value={indice}
             onChange={(e) => setIndice(e.target.value as "IPCA" | "IGP-M")}
           >
-            <option value="IPCA">IPCA (IBGE / BCB 433)</option>
-            <option value="IGP-M">IGP-M (FGV / BCB 189)</option>
+            <option value="IPCA">IPCA (IBGE)</option>
+            <option value="IGP-M">IGP-M (FGV)</option>
           </select>
         </div>
 
         <div className="field">
-          <label htmlFor="reajuste-inicio">Competência inicial (AAAA-MM)</label>
+          <label htmlFor="reajuste-inicio">Mês inicial (AAAA-MM)</label>
           <input
             id="reajuste-inicio"
             type="month"
@@ -110,7 +127,7 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
         </div>
 
         <div className="field">
-          <label htmlFor="reajuste-fim">Competência final (AAAA-MM)</label>
+          <label htmlFor="reajuste-fim">Mês final (AAAA-MM)</label>
           <input
             id="reajuste-fim"
             type="month"
@@ -127,7 +144,12 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
             inputMode="decimal"
             placeholder="Ex.: 2650,00"
             value={cobrado}
-            onChange={(e) => setCobrado(e.target.value)}
+            aria-invalid={invalidField === "cobrado"}
+            className={invalidField === "cobrado" ? "input-invalid" : undefined}
+            onChange={(e) => {
+              setCobrado(e.target.value);
+              if (invalidField === "cobrado") setInvalidField(null);
+            }}
           />
           <span className="field-hint">
             Se informado, o sistema compara e retorna Confere ou Diverge.
@@ -142,7 +164,7 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
               checked={aplicarDeflacao}
               onChange={(e) => setAplicarDeflacao(e.target.checked)}
             />
-            Aplicar variação negativa (deflação) se ocorrer
+            Aplicar redução se a variação acumulada do período for negativa (deflação)
           </label>
         </div>
 
@@ -150,18 +172,22 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
           <button type="submit" className="btn-primary" disabled={status === "loading"}>
             {status === "loading" ? "Calculando..." : "Conferir reajuste"}
           </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={status === "loading"}
-            onClick={() => {
-              setResult(null);
-              setErrorMsg(null);
-              setStatus("idle");
-            }}
-          >
-            Limpar resultado
-          </button>
+          {(result !== null || status === "error") && (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={status === "loading"}
+              onClick={() => {
+                setResult(null);
+                setErrorMsg(null);
+                setErrorSource(null);
+                setInvalidField(null);
+                setStatus("idle");
+              }}
+            >
+              Limpar resultado
+            </button>
+          )}
         </div>
       </form>
 
@@ -176,15 +202,20 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
         <div className="state-box state-error" role="alert">
           <strong>Não foi possível calcular.</strong>
           <span>{errorMsg}</span>
-          <button type="button" className="btn-secondary" onClick={() => void executar()}>
-            Tentar novamente
-          </button>
+          {errorSource === "api" && (
+            <button type="button" className="btn-secondary" onClick={() => void executar()}>
+              Tentar novamente
+            </button>
+          )}
         </div>
       )}
 
       {status === "success" && result && (
         <VerdictCard
           veredito={result.veredito}
+          {...(isInformativeOnly
+            ? { badgeText: "Cálculo informativo", variantOverride: "info" as const }
+            : {})}
           headlineLabel={
             result.novo_aluguel_cents !== null ? "Novo aluguel calculado" : "Situação"
           }
@@ -204,12 +235,11 @@ export function ReajusteForm({ onSuccess }: ReajusteFormProps) {
             },
             {
               label: "Diferença vs. cobrado",
-              value:
-                result.diferenca_cents !== null ? formatCents(result.diferenca_cents) : "—",
+              value: result.diferenca_cents !== null ? formatCents(result.diferenca_cents) : "—",
             },
           ]}
           observacoes={result.observacoes}
-          snapshotInfo={`Snapshot ${result.snapshot_version} • SHA-256: ${result.snapshot_sha256.slice(0, 16)}…`}
+          snapshotInfo={`Referência de índices: BCB ${result.snapshot_version}`}
         >
           {result.memoria_mensal.length > 0 && (
             <div className="memory-table-wrap">

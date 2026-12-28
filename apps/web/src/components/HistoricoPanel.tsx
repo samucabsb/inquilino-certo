@@ -5,6 +5,7 @@ import { formatDateTimeBr } from "../utils/format";
 interface HistoricoPanelProps {
   isActive: boolean;
   refreshKey: number;
+  isAuthenticated?: boolean;
   onStartCalculation: () => void;
 }
 
@@ -16,9 +17,20 @@ const KIND_LABELS: Record<string, string> = {
   vistoria: "Vistoria",
 };
 
+function verdictPillClass(veredito: string): string {
+  if (veredito === "Confere") return "tier-pill status-pill-confere";
+  if (veredito === "Diverge") return "tier-pill status-pill-diverge";
+  return "tier-pill status-pill-insuf";
+}
+
+function formatSummary(raw: string): string {
+  return raw.replace(/->/g, "→").replace(/R\$\s+/g, "R$\u00a0");
+}
+
 export function HistoricoPanel({
   isActive,
   refreshKey,
+  isAuthenticated = false,
   onStartCalculation,
 }: HistoricoPanelProps) {
   const [status, setStatus] = useState<"loading" | "error" | "success">("loading");
@@ -71,7 +83,9 @@ export function HistoricoPanel({
       <div>
         <h2 className="panel-title">Histórico recente</h2>
         <p className="panel-desc">
-          Simulações anônimas salvas localmente no SQLite (modo WAL) nesta instância.
+          {isAuthenticated
+            ? "Simulações salvas na sua conta autenticada."
+            : "Simulações anônimas desta sessão. Entre em uma conta para manter seu histórico isolado."}
         </p>
       </div>
 
@@ -109,10 +123,10 @@ export function HistoricoPanel({
               <li key={item.id} className="history-item">
                 <div>
                   <strong>{KIND_LABELS[item.kind] ?? item.kind}</strong>
-                  <div>{item.summary}</div>
+                  <div>{formatSummary(item.summary)}</div>
                   <div className="field-hint">{formatDateTimeBr(item.created_at_utc)}</div>
                 </div>
-                <span className="tier-pill">{item.veredito}</span>
+                <span className={verdictPillClass(item.veredito)}>{item.veredito}</span>
               </li>
             ))}
           </ul>

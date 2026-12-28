@@ -1210,7 +1210,16 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    ambiente?: string[];
+                    observacao?: string[];
+                    entrada: string[];
+                    saida: string[];
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

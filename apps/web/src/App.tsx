@@ -45,6 +45,7 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [indexInfo, setIndexInfo] = useState<IndexInfoResponse | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -111,15 +112,9 @@ export function App() {
         <div className="rail-footer">
           <div className="rail-trust">
             <IconShield />
-            <span>Zero LLM em contas financeiras. Cálculos determinísticos em centavos.</span>
+            <span>Cálculos financeiros exatos em centavos, sem estimativas de IA.</span>
           </div>
-          {indexInfo && (
-            <span className="mono">
-              Índices {indexInfo.version}
-              <br />
-              SHA-256: {indexInfo.sha256.slice(0, 14)}…
-            </span>
-          )}
+          {indexInfo && <span className="mono">Índices oficiais {indexInfo.version}</span>}
         </div>
       </aside>
 
@@ -132,10 +127,10 @@ export function App() {
               verificável e linguagem neutra.
             </p>
           </div>
-          <span className="tier-pill">v1.2 • T3 + Multimodal</span>
+          <span className="tier-pill">Uso informativo • Gratuito</span>
         </header>
 
-        <AuthBar onAuthChange={bumpHistory} />
+        <AuthBar onAuthChange={bumpHistory} onUserChange={setIsAuthenticated} />
 
         <aside className="legal-banner" aria-label="Aviso legal">
           <strong>Aviso informativo:</strong> os resultados usam classificação neutra (
@@ -193,6 +188,7 @@ export function App() {
             <HistoricoPanel
               isActive={activeTab === "historico"}
               refreshKey={refreshKey}
+              isAuthenticated={isAuthenticated}
               onStartCalculation={() => setActiveTab("reajuste")}
             />
           </div>

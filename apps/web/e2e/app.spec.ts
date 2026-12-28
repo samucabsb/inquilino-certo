@@ -78,7 +78,7 @@ test("fluxo de erro acionável, sucesso e troca de abas sem overflow", async ({ 
 
   await page.getByLabel(/aluguel atual/i).fill("2500,00");
   await page.getByRole("button", { name: /conferir reajuste/i }).click();
-  await expect(page.getByRole("region", { name: /resultado: confere/i })).toBeVisible();
+  await expect(page.getByRole("region", { name: /resultado: cálculo informativo/i })).toBeVisible();
 
   for (const [tabName, heading] of [
     [/vistoria/i, /vistoria inteligente/i],
