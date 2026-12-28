@@ -429,9 +429,8 @@ class AIGateway:
                     "veredito": "Dados insuficientes",
                     "classificacao": "inconclusivo",
                     "descricao": (
-                        f"Comparação em modo stub para '{ambiente}'. "
-                        "Configure Ollama com modelo de visão (ex.: qwen2.5vl:3b) para "
-                        "avaliação visual automática; revise manualmente as evidências."
+                        f"Análise visual automática indisponível no momento para '{ambiente}'. "
+                        "Mantenha as fotos originais e revise este ambiente manualmente."
                     ),
                 },
                 ensure_ascii=False,

@@ -50,7 +50,7 @@ _tracer = trace.get_tracer("inquilino_certo.audit_graph")
 def _derive_initial_queries(inp: AuditGraphInput, tema: ClauseRiskTopic) -> tuple[str, ...]:
     queries: list[str] = []
     if inp.aluguel_cents is not None and inp.prazo_meses is not None:
-        queries.append("aluguel moeda estrangeira convencao")
+        queries.append("aluguel moeda estrangeira art 17")
     if inp.multa_base_alugueis is not None:
         queries.append("multa proporcional rescisao transferencia")
     if inp.indice is not None:
@@ -265,7 +265,9 @@ async def run_audit_graph(
             _ms(t4),
             0,
             0,
-            f"cit_ok={len(citacoes_validadas)}; blk={citacoes_bloqueadas}; neut={neutral_blocked}",
+            f"citacoes_ia_validadas={len(citacoes_validadas)}; "
+            f"citacoes_bloqueadas={citacoes_bloqueadas}; "
+            f"filtro_neutralidade={'ajustado' if neutral_blocked else 'ok'}",
         )
     )
 

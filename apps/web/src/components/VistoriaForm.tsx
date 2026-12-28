@@ -11,13 +11,8 @@ const MAX_PAIRS = 5;
 
 function emptyPair(): PairDraft {
   return {
-    id: crypto.randomUUID(),
-    ambiente: "Sala",
-    observacao: "",
-    entrada: null,
-    saida: null,
-    entradaPreview: null,
-    saidaPreview: null,
+    id: crypto.randomUUID(), ambiente: "Sala", observacao: "",
+    entrada: null, saida: null, entradaPreview: null, saidaPreview: null,
   };
 }
 
@@ -152,9 +147,6 @@ export function VistoriaForm({ onSuccess }: VistoriaFormProps) {
         ))}
 
         <div className="actions-row">
-          <button type="submit" className="btn-primary" disabled={status === "loading"}>
-            {status === "loading" ? "Sanitizando e comparando..." : "Comparar vistoria"}
-          </button>
           <button
             type="button"
             className="btn-secondary"
@@ -162,6 +154,9 @@ export function VistoriaForm({ onSuccess }: VistoriaFormProps) {
             onClick={addPair}
           >
             Adicionar ambiente ({pairs.length}/{MAX_PAIRS})
+          </button>
+          <button type="submit" className="btn-primary" disabled={status === "loading"}>
+            {status === "loading" ? "Sanitizando e comparando..." : "Comparar vistoria"}
           </button>
         </div>
       </form>
@@ -191,14 +186,17 @@ export function VistoriaForm({ onSuccess }: VistoriaFormProps) {
           <VerdictCard
             veredito={result.veredito}
             headlineLabel="Ambientes analisados"
-            headlineValue={`${result.itens.length} par(es)`}
+            headlineValue={`${result.itens.length} ${result.itens.length === 1 ? "par" : "pares"}`}
             metrics={[
               { label: "Base legal", value: result.referencia_legal },
-              { label: "Provedor", value: result.provider_usado },
               {
-                label: "EXIF/GPS removidos",
-                value: `${result.itens.reduce((acc, i) => acc + i.metadata_bytes_removed, 0)} B`,
+                label: "Análise",
+                value:
+                  result.provider_usado === "stub" || result.provider_usado === "manual_fallback"
+                    ? "Revisão manual"
+                    : result.provider_usado,
               },
+              { label: "EXIF/GPS removidos", value: "Sim (privacidade protegida)" },
             ]}
             observacoes={result.observacoes}
           >
@@ -233,14 +231,14 @@ export function VistoriaForm({ onSuccess }: VistoriaFormProps) {
           </VerdictCard>
 
           <div className="actions-row no-print">
-            <button type="button" className="btn-primary" onClick={() => void copyMarkdown()}>
-              {copied ? "Markdown copiado!" : "Copiar relatório (Markdown)"}
+            <button type="button" className="btn-primary" onClick={() => window.print()}>
+              Imprimir / Salvar PDF
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => void copyMarkdown()}>
+              {copied ? "Relatório copiado!" : "Copiar relatório (Markdown)"}
             </button>
             <button type="button" className="btn-secondary" onClick={downloadJson}>
               Baixar JSON
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => window.print()}>
-              Imprimir / Salvar PDF
             </button>
           </div>
         </div>

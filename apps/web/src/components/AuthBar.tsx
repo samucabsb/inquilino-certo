@@ -11,9 +11,10 @@ import {
 
 interface AuthBarProps {
   onAuthChange: () => void;
+  onUserChange?: (authenticated: boolean) => void;
 }
 
-export function AuthBar({ onAuthChange }: AuthBarProps) {
+export function AuthBar({ onAuthChange, onUserChange }: AuthBarProps) {
   const [user, setUser] = useState<AuthUserResponse | null>(null);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -25,9 +26,15 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
 
   useEffect(() => {
     fetchMeApi()
-      .then(setUser)
-      .catch(() => setUser(null));
-  }, []);
+      .then((u) => {
+        setUser(u);
+        onUserChange?.(true);
+      })
+      .catch(() => {
+        setUser(null);
+        onUserChange?.(false);
+      });
+  }, [onUserChange]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -39,6 +46,7 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
       setUser(logged);
       setOpen(false);
       setPassword("");
+      onUserChange?.(true);
       onAuthChange();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : "Falha na autenticação.");
@@ -51,6 +59,7 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
     await logoutApi();
     setUser(null);
     setConfirmDelete(false);
+    onUserChange?.(false);
     onAuthChange();
   }
 
@@ -61,6 +70,7 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
       await deleteMeApi();
       setUser(null);
       setConfirmDelete(false);
+      onUserChange?.(false);
       onAuthChange();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : "Falha ao excluir conta.");
@@ -83,7 +93,7 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
             {!confirmDelete ? (
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn-danger"
                 onClick={() => setConfirmDelete(true)}
               >
                 Excluir conta
@@ -92,7 +102,7 @@ export function AuthBar({ onAuthChange }: AuthBarProps) {
               <>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn-danger"
                   disabled={loading}
                   onClick={() => void handleDeleteAccount()}
                 >
